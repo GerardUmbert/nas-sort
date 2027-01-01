@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
@@ -71,6 +72,7 @@ class InventoryService:
     def __init__(self, db: Database, roots: RootsService) -> None:
         self.db = db
         self.roots = roots
+        self.after_ingest: Callable[[int], None] | None = None
 
     def prepare(self, text: str, root_path: str | None = None) -> tuple[str, list[InventoryLine]]:
         lines = parse_tsv(text)
@@ -109,7 +111,9 @@ class InventoryService:
 
     def run_job(self, ctx: JobContext) -> None:
         root, lines = self.prepare(ctx.params["text"], ctx.params.get("root_path"))
-        _, stats = self.import_lines(root, lines, ctx=ctx)
+        root_id, stats = self.import_lines(root, lines, ctx=ctx)
         ctx.progress(
             1.0, f"{stats.added} nuevos, {stats.changed} cambiados, {stats.gone} ya no están"
         )
+        if self.after_ingest:
+            self.after_ingest(root_id)

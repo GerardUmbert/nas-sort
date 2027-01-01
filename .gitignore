@@ -21,6 +21,7 @@ journal.jsonl
 config/
 inventario*.tsv
 *.inventory.tsv
+jellyfin-*.json
 
 # Secretos
 .env
@@ -33,3 +34,5 @@ inventario*.tsv
 Thumbs.db
 .idea/
 .vscode/
+
+*.tsbuildinfo

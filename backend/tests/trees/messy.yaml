@@ -1,0 +1,48 @@
+# Desorden genérico, sin relación con Dragon Ball: cualquier librería mal organizada.
+name: messy
+tree:
+  # Vídeos sueltos en la raíz, de series distintas y una película.
+  "Els Simpson 3x12.mkv": 350M
+  "Els Simpson 3x13.mkv": 350M
+  "Futurama S01E01.mkv": 300M
+  "Futurama S01E02.mkv": 300M
+  "Matrix (1999).mkv": 2G
+  # Una carpeta "cajón de sastre" con varias series mezcladas.
+  "descargas varias":
+    "Naruto - 001.mkv": 250M
+    "Naruto - 002.mkv": 250M
+    "Naruto - 003.mkv": 250M
+    "Bleach 001 [720p].mkv": 250M
+    "Bleach 002 [720p].mkv": 250M
+    "Pel·lícula rara 2005.avi": 700M
+  # Serie con temporadas y variante dentro de la temporada (orden inverso).
+  "Breaking Bad":
+    "Season 1":
+      "1080p":
+        "Breaking Bad S01E{01..03}.mkv": 2G
+      "720p":
+        "Breaking Bad S01E{01..03}.mkv": 1G
+    "Temporada 2":
+      "Breaking Bad S02E{01..04}.mkv": 2G
+  # Temporadas con nombres poco habituales y ficheros que solo llevan el número.
+  "Les tres bessones":
+    "T1":
+      "{01..05}.avi": 200M
+    "temporada 02 [Català]":
+      "{01..04}.avi": 200M
+    "Especials":
+      "Nadal.avi": 200M
+  # Serie cuyo nombre solo está en los ficheros, dentro de carpetas genéricas.
+  "anime":
+    "nuevo":
+      "[Grupo] Cowboy Bebop - {01..04} [BD 1080p].mkv": 800M
+  # Carpeta de serie con el año y una subcarpeta de extras con vídeos.
+  "Doctor Who (2005)":
+    "Doctor Who 1x{01..03}.avi": 400M
+    "Extras":
+      "Making of.avi": 300M
+  # Duplicados: el mismo episodio dos veces con nombres distintos.
+  "Heidi":
+    "Heidi 01.avi": 200M
+    "Heidi - Capítol 01.avi": 200M
+    "Heidi 02.avi": 200M

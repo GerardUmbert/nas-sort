@@ -11,6 +11,7 @@ from nassort.jobs import Category, JobManager
 from nassort.services import Author
 from nassort.services.errors import ServiceError
 from nassort.services.explorer import ExplorerService
+from nassort.services.groups import GroupsService
 from nassort.services.inventory import InventoryService
 from nassort.services.roots import RootsService
 from nassort.services.scan import ScanService
@@ -29,6 +30,7 @@ class Services:
     scans: ScanService
     inventory: InventoryService
     explorer: ExplorerService
+    groups: GroupsService
     startup_warnings: list[str] = field(default_factory=list)
 
 
@@ -40,10 +42,23 @@ def build_services(config: Settings, db: Database, jobs: JobManager) -> Services
     scans = ScanService(db, roots, settings)
     inventory = InventoryService(db, roots)
     explorer = ExplorerService(db)
+    groups = GroupsService(db)
     jobs.register("scan", Category.READ, scans.run_job)
     jobs.register("inventory", Category.READ, inventory.run_job)
-    svc = Services(config, db, jobs, roots, settings, status, scans, inventory, explorer, warnings)
+    jobs.register("analyze", Category.READ, groups.run_job)
+
+    def analyze_later(root_id: int) -> None:
+        jobs.submit("analyze", {"root_id": root_id}, author=Author.AUTO.value)
+
+    scans.after_ingest = analyze_later
+    inventory.after_ingest = analyze_later
+    svc = Services(
+        config, db, jobs, roots, settings, status, scans, inventory, explorer, groups, warnings
+    )
     ensure_default_roots(svc)
+    # Si cambió la versión del parser (o hay ficheros sin analizar), se reanaliza.
+    for root_id in groups.roots_needing_analysis():
+        analyze_later(root_id)
     return svc
 
 

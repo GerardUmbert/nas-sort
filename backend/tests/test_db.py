@@ -61,7 +61,7 @@ def test_orden_de_los_trabajos(writer):
         f.result(5)
     rows = writer.run(lambda c: [r[0] for r in c.execute("SELECT k FROM kv ORDER BY rowid")])
     assert rows == list(range(500))
-    assert writer.commits < 500  # hubo agrupación (group commit)
+    assert writer.commits < 500  # hubo agrupaciÃ³n (group commit)
 
 
 def test_error_aislado_en_un_lote(writer):
@@ -102,7 +102,7 @@ def test_lectura_concurrente_con_escritura_en_curso(writer, tmp_path):
     release = threading.Event()
 
     def long_write(c):
-        c.execute("UPDATE kv SET v = 'después' WHERE k = 1")
+        c.execute("UPDATE kv SET v = 'despuÃ©s' WHERE k = 1")
         inside.set()
         release.wait(5)
 
@@ -113,9 +113,9 @@ def test_lectura_concurrente_con_escritura_en_curso(writer, tmp_path):
     elapsed = time.perf_counter() - started
     release.set()
     fut.result(5)
-    assert value == "antes"  # lee la última versión confirmada sin esperar al escritor
+    assert value == "antes"  # lee la Ãºltima versiÃ³n confirmada sin esperar al escritor
     assert elapsed < 0.5
-    assert pool.read(lambda c: c.execute("SELECT v FROM kv").fetchone()[0]) == "después"
+    assert pool.read(lambda c: c.execute("SELECT v FROM kv").fetchone()[0]) == "despuÃ©s"
     pool.close()
 
 
@@ -153,6 +153,34 @@ def test_migracion_bd_vacia_y_al_dia(tmp_path):
     db = Database.open(tmp_path)  # segunda vez: no hace nada
     assert db.library.readers.read(current_version) == len(LIBRARY)
     db.close()
+
+
+def test_migracion_desde_version_2_conserva_datos(tmp_path):
+    conn = open_connection(tmp_path / "library.db")
+    migrate(conn, LIBRARY[:2], name="library.db")
+    conn.execute("INSERT INTO roots (path, kind, origin) VALUES ('/mnt/user/x', 'source', 'mount')")
+    conn.execute(
+        "INSERT INTO groups (label, source_dir, status, author)"
+        " VALUES ('Serie', 'Serie', 'new', 'auto')"
+    )
+    conn.commit()
+    conn.close()
+    db = Database.open(tmp_path)
+    info = db.library.readers.read(
+        lambda c: (
+            current_version(c),
+            {r[1] for r in c.execute("PRAGMA table_info(groups)")},
+            {r[1] for r in c.execute("PRAGMA index_list(groups)")},
+            {r[1] for r in c.execute("PRAGMA table_info(group_files)")},
+            [tuple(r) for r in c.execute("SELECT label, edited FROM groups")],
+        )
+    )
+    db.close()
+    assert info[0] == len(LIBRARY)
+    assert {"series_key", "root_id", "media_type", "edited", "context_json"} <= info[1]
+    assert "groups_natural" in info[2]
+    assert {"pinned", "role"} <= info[3]
+    assert info[4] == [("Serie", 0)]
 
 
 def test_bd_de_version_futura_no_arranca_ni_se_modifica(tmp_path):
@@ -232,18 +260,18 @@ def test_caida_simulada_y_recuperacion_sin_journal_db(tmp_path):
             if acked >= 60:
                 break
     finally:
-        proc.kill()  # caída brusca: sin cierre ordenado
+        proc.kill()  # caÃ­da brusca: sin cierre ordenado
         proc.wait(10)
     assert acked >= 60
 
-    # 1) journal.db sigue íntegro y tiene todo lo confirmado.
+    # 1) journal.db sigue Ã­ntegro y tiene todo lo confirmado.
     conn = open_connection(tmp_path / "journal.db", readonly=True)
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     in_db = conn.execute("SELECT count(*) FROM ops WHERE state = 'done'").fetchone()[0]
     conn.close()
     assert in_db >= acked
 
-    # 2) Sin journal.db, el .jsonl basta para saber qué se hizo.
+    # 2) Sin journal.db, el .jsonl basta para saber quÃ© se hizo.
     alone = tmp_path / "solo-jsonl"
     alone.mkdir()
     (alone / "journal.jsonl").write_bytes((tmp_path / "journal.jsonl").read_bytes())
@@ -253,7 +281,7 @@ def test_caida_simulada_y_recuperacion_sin_journal_db(tmp_path):
     assert all(op["state"] == "done" for op in replay.values())
 
 
-# ---------------------------------------------------------------- métricas y ubicación
+# ---------------------------------------------------------------- mÃ©tricas y ubicaciÃ³n
 
 
 def test_metricas_y_aviso_de_transaccion_lenta(writer, caplog):

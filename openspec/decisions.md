@@ -44,3 +44,6 @@ Estados: `propuesta` · `aceptada` · `reemplazada por D-XXX` · `retirada`
 | D-023 | 2027-01-01 | El escaneo solo lee metadatos (`scandir`/`lstat`), nunca abre ficheros ni sigue enlaces de carpeta | aceptada | add-library-inventory |
 | D-024 | 2027-01-01 | Las raíces importadas de un inventario TSV son de solo consulta: no se escanean ni sirven para aplicar | aceptada | add-library-inventory |
 | D-025 | 2027-01-01 | Escaneo en lotes de 1000 filas y tabla `dirs` de resumen reconstruida al final de cada escaneo | aceptada | add-library-inventory |
+| D-026 | 2027-01-01 | Parser de nombres propio con reglas priorizadas y versionadas (`PARSER_VERSION`) en lugar de guessit | aceptada | add-media-parsing |
+| D-027 | 2027-01-01 | Agrupación determinista por clave natural; las correcciones del usuario quedan fijadas (`pinned`/`edited`) y sobreviven a reanálisis | aceptada | add-media-parsing |
+| D-028 | 2027-01-01 | Los vídeos sin episodio son películas y forman grupos propios por título y año | aceptada | add-media-parsing |

@@ -257,3 +257,11 @@ button:disabled {
 .cell-low {
   background: color-mix(in srgb, #d97706 30%, transparent);
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}

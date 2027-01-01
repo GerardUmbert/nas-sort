@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from nassort.db import Database
@@ -72,6 +73,7 @@ class ScanService:
         self.db = db
         self.roots = roots
         self.settings = settings
+        self.after_ingest: Callable[[int], None] | None = None
 
     def check_scannable(self, root_id: int) -> dict:
         root = self.roots.get(root_id)
@@ -96,3 +98,5 @@ class ScanService:
         ctx.progress(
             1.0, f"{stats.added} nuevos, {stats.changed} cambiados, {stats.gone} ya no están"
         )
+        if self.after_ingest:
+            self.after_ingest(root["id"])

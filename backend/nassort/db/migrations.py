@@ -187,6 +187,31 @@ LIBRARY: list[Step] = [
         )""",
         "CREATE INDEX dirs_parent ON dirs(root_id, parent, name)",
     ],
+    # 3: parseo y agrupación (add-media-parsing, D-026, D-027, D-028)
+    [
+        "ALTER TABLE parses ADD COLUMN absolute_end INTEGER",
+        "ALTER TABLE parses ADD COLUMN year INTEGER",
+        "ALTER TABLE parses ADD COLUMN episode_title TEXT",
+        "ALTER TABLE parses ADD COLUMN sub_lang TEXT",
+        "ALTER TABLE parses ADD COLUMN rule TEXT",
+        "ALTER TABLE parses ADD COLUMN media_type TEXT",
+        "ALTER TABLE parses ADD COLUMN is_sample INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE groups ADD COLUMN root_id INTEGER REFERENCES roots(id)",
+        "ALTER TABLE groups ADD COLUMN series_key TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE groups ADD COLUMN auto_variant TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE groups ADD COLUMN media_type TEXT NOT NULL DEFAULT 'series'",
+        "ALTER TABLE groups ADD COLUMN year INTEGER",
+        "ALTER TABLE groups ADD COLUMN context_json TEXT",
+        "ALTER TABLE groups ADD COLUMN edited INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE groups ADD COLUMN updated_at TEXT",
+        """CREATE UNIQUE INDEX groups_natural
+           ON groups(root_id, source_dir, series_key, auto_variant, media_type)""",
+        "CREATE INDEX groups_list ON groups(series_key, id)",
+        "CREATE INDEX groups_status ON groups(status, series_key, id)",
+        "ALTER TABLE group_files ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE group_files ADD COLUMN role TEXT NOT NULL DEFAULT 'video'",
+        "CREATE UNIQUE INDEX group_files_file ON group_files(file_id)",
+    ],
 ]
 
 JOURNAL: list[Step] = [
