@@ -1,4 +1,7 @@
-"""Planificador determinista, layout `split` (D-034, D-035, D-036). Puro: no toca BD ni disco."""
+"""Planificador determinista (D-034, D-035, D-036; layout `versions`: D-042).
+
+Puro: no toca BD ni disco.
+"""
 
 from __future__ import annotations
 
@@ -157,10 +160,51 @@ def _ep_code(season: int, episode: int, end: int | None) -> str:
     return f"{code}-E{end:02d}" if end and end > episode else code
 
 
-def build_plan(groups: list[PlanGroup], *, dest_root: str | None = None) -> Plan:
+def _version_labels(
+    members: list[PlanGroup], suffixes: dict[int, str], quality: dict[int, str]
+) -> dict[int, str]:
+    """Etiqueta de versión por vídeo (D-042): calidad o variante, sin colisiones por episodio."""
+    by_key: dict[tuple, list[tuple[PlanGroup, PlanFile]]] = defaultdict(list)
+    for g in members:
+        for f in g.files:
+            if f.kind != "video":
+                continue
+            key = ("movie",) if g.media_type == "movie" else (f.season, f.episode, f.episode_end)
+            by_key[key].append((g, f))
+    out: dict[int, str] = {}
+    for items in by_key.values():
+        base = {
+            f.file_id: sanitize(quality.get(f.file_id) or suffixes[g.group_id] or g.variant
+                                or g.label)
+            for g, f in items
+        }  # fmt: skip
+        counts = Counter(base.values())
+        for g, f in items:
+            lab = base[f.file_id]
+            if counts[lab] > 1:
+                extra = suffixes[g.group_id]
+                lab = f"{lab} {extra}" if extra and extra != lab else f"{lab} {g.group_id}"
+            out[f.file_id] = lab
+    return out
+
+
+def build_plan(
+    groups: list[PlanGroup],
+    *,
+    dest_root: str | None = None,
+    layout: str = "split",
+    quality: dict[int, str] | None = None,
+) -> Plan:
+    """`layout`: `split` (una carpeta por variante) o `versions` (D-042).
+
+    `quality`: etiqueta de calidad por `file_id` (D-041), para nombrar las versiones.
+    """
+    if layout not in ("split", "versions"):
+        raise ValueError(f"Layout no válido: {layout}")
     ops: list[Op] = []
     stats: Counter[str] = Counter()
     dirs: set[str] = set()
+    written: set[str] = set()  # NFO y carátulas: una sola vez por carpeta
 
     def mkdirs(path: str) -> None:
         parts = path.split("/")
@@ -174,10 +218,14 @@ def build_plan(groups: list[PlanGroup], *, dest_root: str | None = None) -> Plan
     for (media_type, provider, pid), members in sorted(works.items()):
         members.sort(key=lambda g: (g.variant, g.group_id))
         suffixes = _variant_suffixes(members)
+        merged = layout == "versions" and len(members) > 1
+        vlabels = _version_labels(members, suffixes, quality or {}) if merged else {}
         stats["movies" if media_type == "movie" else "series"] += 1
+        if merged:
+            stats["merged_works"] += 1
         for g in members:
-            suffix = suffixes[g.group_id]
-            base = _folder_base(g)
+            suffix = "" if merged else suffixes[g.group_id]
+            base = _folder_base(members[0] if merged else g)
             videos = [f for f in g.files if f.kind == "video"]
             extras = [f for f in g.files if f.kind in ("subtitle", "image")]
             linked: dict[tuple[str, str], str] = {}  # (carpeta, nombre base) → destino sin ext
@@ -192,22 +240,26 @@ def build_plan(groups: list[PlanGroup], *, dest_root: str | None = None) -> Plan
                 for n, f in enumerate(sorted(videos, key=lambda f: f.relpath), 1):
                     stem, ext = f.stem_ext
                     part = f" - part{n}" if len(videos) > 1 else ""
-                    name, cut2 = fit(title, f"{vsuffix}{part}.{ext}")
+                    vs = f" - {vlabels[f.file_id]}" if merged else vsuffix
+                    name, cut2 = fit(title, f"{vs}{part}.{ext}")
                     dst = f"{folder}/{name}"
                     ops.append(_link(f, dst, "nombre acortado" if cut or cut2 else None))
                     linked[(f.parent, stem)] = dst.rsplit(".", 1)[0]
                     stats["symlinks"] += 1
-                if videos:
+                nfo = f"{folder}/movie.nfo"
+                if videos and nfo not in written:
+                    written.add(nfo)
                     mkdirs(folder)
-                    ops.append(_nfo_op(f"{folder}/movie.nfo",
-                                       movie_nfo(g.title, g.year, provider, pid)))  # fmt: skip
+                    ops.append(_nfo_op(nfo, movie_nfo(g.title, g.year, provider, pid)))
             else:
                 folder_name, cut = fit(base, f" - {suffix}" if suffix else "")
                 folder = f"{SERIES_DIR}/{folder_name}"
                 mkdirs(folder)
                 shown = f"{g.title} [{g.variant or g.label}]" if suffix else g.title
-                ops.append(_nfo_op(f"{folder}/tvshow.nfo",
-                                   tvshow_nfo(shown, g.year, provider, pid)))  # fmt: skip
+                nfo = f"{folder}/tvshow.nfo"
+                if nfo not in written:
+                    written.add(nfo)
+                    ops.append(_nfo_op(nfo, tvshow_nfo(shown, g.year, provider, pid)))
                 title = sanitize(g.title)
                 for f in sorted(videos, key=lambda f: f.relpath):
                     if f.season is None or f.episode is None:
@@ -220,7 +272,8 @@ def build_plan(groups: list[PlanGroup], *, dest_root: str | None = None) -> Plan
                     season_dir = f"{folder}/Season {f.season:02d}"
                     mkdirs(season_dir)
                     code = _ep_code(f.season, f.episode, f.episode_end)
-                    name, cut2 = fit(title, f" {code}.{ext}")
+                    vs = f" - {vlabels[f.file_id]}" if merged else ""
+                    name, cut2 = fit(title, f" {code}{vs}.{ext}")
                     dst = f"{season_dir}/{name}"
                     ops.append(_link(f, dst, "nombre acortado" if cut or cut2 else None))
                     linked[(f.parent, stem)] = dst.rsplit(".", 1)[0]
@@ -243,7 +296,12 @@ def build_plan(groups: list[PlanGroup], *, dest_root: str | None = None) -> Plan
                     stats["copies"] += 1
                 elif f.parent == g.source_dir and stem.lower() in POSTER_NAMES | FANART_NAMES:
                     kind = "poster" if stem.lower() in POSTER_NAMES else "fanart"
-                    ops.append(_copy(f, f"{folder}/{kind}.{ext}"))
+                    art = f"{folder}/{kind}.{ext}"
+                    if art in written:  # layout versions: la carátula de la primera variante
+                        stats["images_skipped"] += 1
+                        continue
+                    written.add(art)
+                    ops.append(_copy(f, art))
                     stats["copies"] += 1
                 else:
                     stats["images_skipped"] += 1

@@ -89,6 +89,22 @@ analiza su vídeo.
 - **Comprobación:** aunque estés en modo `write`, nas-sort **se niega a aplicar** si detecta que los
   originales están montados con escritura.
 
+### Calidad y versiones
+
+- En el detalle de una serie identificada, *Analizar calidad* pasa `ffprobe` por los vídeos de la
+  obra y de todas sus variantes, y guarda la resolución, el códec, la tasa de bits y las pistas.
+  - Solo lee la cabecera de cada vídeo, pero despierta los discos donde estén.
+  - No se repite si los ficheros no han cambiado.
+- La tabla *Por episodio* compara las variantes: marca la mejor versión (★) y los episodios que
+  faltan en cada una.
+- Al generar el plan puedes elegir entre dos layouts:
+  - **Una carpeta por variante** (por defecto): `Serie (año) [tmdbid-N] - HD/` y `… - SD/`.
+  - **Variantes como versiones:** una sola carpeta por obra, con `Serie S01E01 - 1080p.mkv` y
+    `Serie S01E01 - 480p.avi` juntos, para que Jellyfin los muestre como versiones del mismo
+    episodio. Sin análisis de calidad, la etiqueta es la de la variante (HD, SD). Las ediciones
+    distintas (Z, Kai) nunca se juntan.
+  - Antes de usarlo en toda la librería, pruébalo con una sola serie en Jellyfin.
+
 ### Aplicar, deshacer y reparar
 
 1. En el detalle de un plan, pulsa *Comprobar antes de aplicar*. Se comprueba:

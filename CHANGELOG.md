@@ -13,6 +13,10 @@ como notas de la GitHub Release.
 - Recuperación al arrancar tras una caída, sin repetir nada.
 - Salud de enlaces: detecta los enlaces rotos cuando un original se mueve fuera de nas-sort,
   propone un candidato y los repara de forma deshacible.
+- Análisis de calidad con `ffprobe` bajo demanda y comparación de variantes, episodio a
+  episodio.
+- Layout `versions`: las variantes de una misma obra se muestran en Jellyfin como versiones
+  (`SxxEyy - 1080p`).
 
 ## [0.1.0]
 

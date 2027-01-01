@@ -16,6 +16,7 @@ from nassort.services.groups import GroupsService
 from nassort.services.identify import IdentifyService, TransportFactory
 from nassort.services.inventory import InventoryService
 from nassort.services.links import LinksService
+from nassort.services.mediainfo import MediaInfoService
 from nassort.services.plans import PlansService
 from nassort.services.proposals import ProposalsService
 from nassort.services.roots import RootsService
@@ -41,6 +42,7 @@ class Services:
     plans: PlansService
     execution: ExecutionService
     links: LinksService
+    media: MediaInfoService
     startup_warnings: list[str] = field(default_factory=list)
 
 
@@ -62,7 +64,8 @@ def build_services(
     groups = GroupsService(db)
     identify = IdentifyService(db, settings, jobs, transport_factory=transport_factory, sleep=sleep)
     proposals = ProposalsService(db, identify)
-    plans = PlansService(db)
+    media = MediaInfoService(db, settings, **({"sleep": sleep} if sleep else {}))
+    plans = PlansService(db, quality=media.labels)
     execution = ExecutionService(
         db, config, roots, settings, plans, jobs, **({"sleep": sleep} if sleep else {})
     )
@@ -79,6 +82,7 @@ def build_services(
     jobs.register("undo", Category.DISK_WRITE, execution.run_undo)
     jobs.register("repair", Category.DISK_WRITE, links.run_repair)
     jobs.register("link_check", Category.READ, links.run_check)
+    jobs.register("probe", Category.READ, media.run_probe)
 
     def analyze_later(root_id: int) -> None:
         jobs.submit("analyze", {"root_id": root_id}, author=Author.AUTO.value)
@@ -95,7 +99,7 @@ def build_services(
     groups.after_analyze = identify_later
     svc = Services(
         config, db, jobs, roots, settings, status, scans, inventory, explorer, groups, identify,
-        proposals, plans, execution, links, warnings,
+        proposals, plans, execution, links, media, warnings,
     )  # fmt: skip
     # Antes de aceptar trabajos: cerrar lo que una caída dejó a medias (D-039).
     rec = execution.recover()

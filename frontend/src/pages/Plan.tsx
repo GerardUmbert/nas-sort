@@ -51,6 +51,7 @@ const STAT_LABEL: Record<string, string> = {
   subtitles_unmatched: "subtítulos sin vídeo (fuera)",
   images_skipped: "imágenes sin nombre conocido (fuera)",
   skipped_large: "ficheros pequeños demasiado grandes (fuera)",
+  merged_works: "obras con variantes juntas como versiones",
 };
 
 export function PlanPage({ args }: { args: string[] }) {
@@ -61,11 +62,12 @@ export function PlanPage({ args }: { args: string[] }) {
 function PlanList() {
   const plans = useApi<PlanRow[]>("/api/plans");
   const [msg, setMsg] = useState<string | null>(null);
+  const [layout, setLayout] = useState<"split" | "versions">("split");
 
   const create = async () => {
     setMsg("Calculando el plan…");
     try {
-      const r = await api.post<{ job_id: number }>("/api/plans", {});
+      const r = await api.post<{ job_id: number }>("/api/plans", { layout });
       const job = await waitForJob(r.job_id);
       setMsg(job.status === "done" ? job.message : (job.error ?? job.status));
       plans.reload();
@@ -83,6 +85,10 @@ function PlanList() {
         desde su detalle.
       </p>
       <div className="row">
+        <select value={layout} onChange={(e) => setLayout(e.target.value as "split" | "versions")} aria-label="Layout">
+          <option value="split">Una carpeta por variante</option>
+          <option value="versions">Variantes como versiones (una carpeta por obra)</option>
+        </select>
         <button type="button" onClick={() => void create()}>
           Generar plan de todas las series identificadas
         </button>
@@ -107,7 +113,10 @@ function PlanList() {
                 <a href={`#/plan/${p.id}`}>#{p.id}</a> <code className="muted">{p.hash.slice(0, 10)}</code>
               </td>
               <td>{p.created_at.slice(0, 16).replace("T", " ")}</td>
-              <td>{p.scope.group_ids ? `${p.scope.group_ids.length} grupo(s)` : "todo"}</td>
+              <td>
+                {p.scope.group_ids ? `${p.scope.group_ids.length} grupo(s)` : "todo"}
+                {p.layout === "versions" ? " · versiones" : ""}
+              </td>
               <td>{formatCount(p.stats.symlinks ?? 0)}</td>
               <td className={p.stats.conflicts ? "error" : ""}>{formatCount(p.stats.conflicts ?? 0)}</td>
               <td>{p.status === "blocked" ? "bloqueado" : "listo"}</td>
@@ -139,7 +148,8 @@ function PlanDetail({ id }: { id: number }) {
         Plan #{p.id} <span className="muted">· {p.status === "blocked" ? "bloqueado por conflictos" : "listo"}</span>
       </h1>
       <p className="muted">
-        Destino: <code>{p.dest_path ?? "(sin raíz de destino: rutas relativas)"}</code> · hash{" "}
+        {p.layout === "versions" ? "Variantes como versiones" : "Una carpeta por variante"} · Destino:{" "}
+        <code>{p.dest_path ?? "(sin raíz de destino: rutas relativas)"}</code> · hash{" "}
         <code>{p.hash.slice(0, 16)}</code> · {formatBytes(p.stats.bytes_linked ?? 0)} enlazados sin copiar
       </p>
       {p.warnings.map((w) => (

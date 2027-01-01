@@ -291,6 +291,23 @@ LIBRARY: list[Step] = [
         "CREATE INDEX files_size ON files(size)",
         "CREATE INDEX files_ino ON files(ino)",
     ],
+    # 7: calidad de vídeo (add-version-merging, D-040..D-042)
+    [
+        """CREATE TABLE media_info (
+            file_id INTEGER PRIMARY KEY REFERENCES files(id),
+            size INTEGER NOT NULL,
+            mtime_ns INTEGER NOT NULL,
+            width INTEGER,
+            height INTEGER,
+            vcodec TEXT,
+            duration REAL,
+            bitrate INTEGER,
+            audio_json TEXT,
+            subs_json TEXT,
+            error TEXT,
+            probed_at TEXT NOT NULL
+        )""",
+    ],
 ]
 
 JOURNAL: list[Step] = [

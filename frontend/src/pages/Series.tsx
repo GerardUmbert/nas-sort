@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, formatBytes, formatCount, qs } from "../api";
 import { useApi, waitForJob } from "../hooks";
 import { IdentificationPanel, MatrixView } from "./Identification";
+import { VersionsPanel } from "./Versions";
 
 export type GroupStats = {
   videos: number;
@@ -268,26 +269,35 @@ function GroupDetailView({ id }: { id: number }) {
       />
       {g.identification && (
         <div className="row">
-          <button
-            type="button"
-            onClick={async () => {
-              setMsg("Calculando el plan…");
-              try {
-                const ids = [g.id, ...g.siblings.map((s) => s.id)];
-                const r = await api.post<{ job_id: number }>("/api/plans", { group_ids: ids });
-                const job = await waitForJob(r.job_id);
-                if (job.status !== "done") return setMsg(job.error ?? job.status);
-                const plans = await api.get<{ id: number }[]>("/api/plans?limit=1");
-                window.location.hash = `#/plan/${plans[0].id}`;
-              } catch (e) {
-                setMsg((e as Error).message);
+          {(["split", "versions"] as const).map((layout) => (
+            <button
+              key={layout}
+              type="button"
+              title={
+                layout === "split"
+                  ? "Una carpeta por variante (HD, SD…)"
+                  : "Una sola carpeta; las variantes de la misma identificación como versiones de Jellyfin"
               }
-            }}
-          >
-            Plan solo de esta serie (con sus variantes)
-          </button>
+              onClick={async () => {
+                setMsg("Calculando el plan…");
+                try {
+                  const ids = [g.id, ...g.siblings.map((s) => s.id)];
+                  const r = await api.post<{ job_id: number }>("/api/plans", { group_ids: ids, layout });
+                  const job = await waitForJob(r.job_id);
+                  if (job.status !== "done") return setMsg(job.error ?? job.status);
+                  const plans = await api.get<{ id: number }[]>("/api/plans?limit=1");
+                  window.location.hash = `#/plan/${plans[0].id}`;
+                } catch (e) {
+                  setMsg((e as Error).message);
+                }
+              }}
+            >
+              {layout === "split" ? "Plan de esta serie (carpetas por variante)" : "Plan con las variantes como versiones"}
+            </button>
+          ))}
         </div>
       )}
+      {g.identification && <VersionsPanel key={`v-${g.id}`} groupId={g.id} />}
       {g.identification && g.media_type === "series" && (
         <MatrixView
           key={`m-${g.identification.provider_id}-${g.identification.ordering}-${g.identification.decided_at}`}

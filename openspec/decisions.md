@@ -58,3 +58,6 @@ Estados: `propuesta` · `aceptada` · `reemplazada por D-XXX` · `retirada`
 | D-037 | 2027-01-01 | Aplicar sobre el FS Guard y el journal en lotes durables de 100 (`pending` con fsync antes de tocar el disco), con verificación, original cambiado y ENOSPC | aceptada | add-link-execution |
 | D-038 | 2027-01-01 | Deshacer y reparar solo lo que sigue siendo nuestro (mismo objetivo, mismo hash, carpeta vacía); reparar es una ejecución más | aceptada | add-link-execution |
 | D-039 | 2027-01-01 | Recuperación al arrancar mirando el disco, sin repetir nada; las ejecuciones en marcha pasan a `interrupted` | aceptada | add-link-execution |
+| D-040 | 2027-01-01 | `ffprobe` bajo demanda (serie u origen), sin shell ni transacción abierta, en caché por tamaño y mtime | aceptada | add-version-merging |
+| D-041 | 2027-01-01 | Etiqueta de calidad por resolución con anchura para panorámicos; mejor versión = más resolución y luego más tasa de bits | aceptada | add-version-merging |
+| D-042 | 2027-01-01 | Layout `versions` solo dentro de una misma identificación, con `SxxEyy - <etiqueta>` sin colisiones | aceptada | add-version-merging |

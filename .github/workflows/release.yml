@@ -115,6 +115,7 @@ jobs:
           assert s["version"] == os.environ["VERSION"], s
           EOF
           test "$(ls -A /tmp/synth/media/serie)" = "ep 01.mkv"
+          docker exec nassort ffprobe -version | head -1
           docker logs nassort
           docker rm -f nassort
 

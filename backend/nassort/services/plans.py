@@ -9,6 +9,7 @@ import csv
 import io
 import json
 from collections import Counter
+from collections.abc import Callable
 from typing import Any
 
 from nassort.db import Database
@@ -26,9 +27,15 @@ def _join(root: str, rel: str) -> str:
     return f"{root.rstrip('/')}/{rel}" if rel else root
 
 
+LAYOUTS = ("split", "versions")
+
+
 class PlansService:
-    def __init__(self, db: Database) -> None:
+    def __init__(
+        self, db: Database, quality: Callable[[list[int]], dict[int, str]] | None = None
+    ) -> None:
         self.db = db
+        self.quality = quality  # etiquetas de calidad por file_id (media_info), si las hay
 
     # ------------------------------------------------------------------ entrada
 
@@ -129,15 +136,25 @@ class PlansService:
         group_ids: list[int] | None = None,
         root_id: int | None = None,
         dest_root_id: int | None = None,
+        layout: str = "split",
         author: Author = Author.USER,
     ) -> dict[str, Any]:
+        if layout not in LAYOUTS:
+            raise InvalidInputError(f"Layout no válido: {layout}")
         dest = self._dest_root(dest_root_id)
         groups, extra = self.load_groups(group_ids=group_ids, root_id=root_id)
         if not groups:
             raise InvalidInputError(
                 "No hay series identificadas en el alcance elegido: identifícalas primero"
             )
-        plan = build_plan(groups, dest_root=dest["path"] if dest else None)
+        quality: dict[int, str] = {}
+        if layout == "versions" and self.quality is not None:
+            quality = self.quality(
+                [f.file_id for g in groups for f in g.files if f.kind == "video"]
+            )
+        plan = build_plan(
+            groups, dest_root=dest["path"] if dest else None, layout=layout, quality=quality
+        )
         stats = {**plan.stats, **extra, "ops": len(plan.ops)}
         warnings = []
         if dest is None:
@@ -152,7 +169,7 @@ class PlansService:
                 c.execute(
                     "INSERT INTO plans(created_at, layout, hash, status, stats_json, author,"
                     " dest_root_id, scope_json, warnings_json) VALUES (?,?,?,?,?,?,?,?,?)",
-                    (ts, "split", plan.hash, "blocked" if plan.blocked else "ready",
+                    (ts, layout, plan.hash, "blocked" if plan.blocked else "ready",
                      json.dumps(stats), author.value, dest["id"] if dest else None,
                      json.dumps(scope), json.dumps(warnings, ensure_ascii=False)),
                 ).lastrowid
@@ -182,6 +199,7 @@ class PlansService:
             group_ids=p.get("group_ids"),
             root_id=p.get("root_id"),
             dest_root_id=p.get("dest_root_id"),
+            layout=p.get("layout") or "split",
             author=Author(p.get("author", "user")),
         )
         s = plan["stats"]

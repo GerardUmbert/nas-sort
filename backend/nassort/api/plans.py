@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
@@ -21,6 +21,26 @@ class PlanIn(BaseModel):
     group_ids: list[int] | None = Field(None, max_length=100_000)
     root_id: int | None = None
     dest_root_id: int | None = None
+    layout: Literal["split", "versions"] = "split"
+
+
+class ProbeIn(BaseModel):
+    group_id: int | None = None
+    root_id: int | None = None
+    force: bool = False
+
+
+@router.post("/quality/probe", status_code=202)
+def probe(request: Request, body: ProbeIn) -> dict[str, Any]:
+    """Analiza la calidad con ffprobe: de una serie (y sus variantes) o de un origen."""
+    if not body.group_id and not body.root_id:
+        raise HTTPException(422, "Indica group_id o root_id")
+    return {"job_id": _svc(request).jobs.submit("probe", body.model_dump(exclude_none=True))}
+
+
+@router.get("/groups/{group_id}/versions")
+def versions(request: Request, group_id: int) -> dict[str, Any]:
+    return _svc(request).media.versions(group_id)
 
 
 @router.post("/plans", status_code=202)
