@@ -252,6 +252,48 @@ def test_api_raices_escaneo_y_arbol(client, tmp_path):
     assert client.get("/api/roots/999/tree").status_code == 404
 
 
+def test_api_propuestas_desde_los_montajes(tmp_path):
+    base = tmp_path.resolve()
+    for d in ("movies", "anime", "descargas", "dest", "config"):
+        (base / d).mkdir()
+    lines = [f"shfs {(base / d).as_posix()} fuse.shfs ro 0 0" for d in ("movies", "anime")]
+    lines += [
+        f"shfs {(base / 'descargas').as_posix()} fuse.shfs ro 0 0",
+        f"/dev/x {(base / 'dest').as_posix()} btrfs rw 0 0",
+        f"/dev/x {(base / 'config').as_posix()} btrfs rw 0 0",
+        "proc /proc proc rw 0 0",
+    ]
+    (base / "mounts").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    config = Settings(
+        mode=Mode.READONLY,
+        config_dir=base / "config",
+        default_source=None,
+        default_dest=None,
+        proc_mounts=base / "mounts",
+    )
+    with TestClient(create_app(config)) as c:
+        got = {s["path"]: s for s in c.get("/api/roots/suggestions").json()}
+        p = {d: (base / d).as_posix() for d in ("movies", "anime", "descargas", "dest")}
+        assert set(got) == set(p.values())  # ni /config ni /proc
+        assert got[p["anime"]]["kind"] == "source" and got[p["anime"]]["read_only"]
+        assert got[p["dest"]]["kind"] == "dest"
+        assert c.get("/api/roots").json() == []  # proponer no registra nada
+
+        assert c.post("/api/roots", json={"path": p["anime"], "kind": "source"}).status_code == 201
+        assert p["anime"] not in {s["path"] for s in c.get("/api/roots/suggestions").json()}
+
+
+def test_propuesta_dentro_de_una_raiz_registrada(svc, tmp_path):
+    base = tmp_path.resolve()
+    (base / "user" / "anime").mkdir(parents=True)
+    svc.roots.register(str(base / "user"), "source")
+    mounts = base / "mounts"
+    mounts.write_text(f"shfs {(base / 'user' / 'anime').as_posix()} fuse.shfs ro 0 0\n", "utf-8")
+    svc.roots.proc_mounts = mounts
+    (s,) = svc.roots.suggestions()
+    assert s["overlaps"] == (base / "user").as_posix()
+
+
 def test_api_inventario(client):
     r = client.post("/api/inventory", content=TSV.encode())
     assert r.status_code == 202

@@ -15,6 +15,9 @@ como notas de la GitHub Release.
   - `Season 01` y `Season 01 Catala` en la misma serie son dos variantes, y el plan ya no choca.
 - Extras: `Extras/`, `Featurettes/`, `Trailers/`… y los `NCOP`/`NCED` dejan de ser especiales. Se
   enlazan en la carpeta `extras/` de la serie o la película, con sus subtítulos.
+- *Fuentes* muestra las carpetas montadas en el contenedor que aún no son raíces, con su acceso,
+  para añadirlas con un botón sin escribir rutas. Sirve para tener originales en varias carpetas
+  (una entrada *Path* por carpeta). API `GET /api/roots/suggestions`.
 
 ## [0.3.0]
 

@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from nassort.db import Database
-from nassort.roots import RootKind, describe_root, normalize_root
+from nassort.roots import RootKind, container_mounts, describe_root, normalize_root
 from nassort.services import Author
 from nassort.services.errors import ConflictError, InvalidInputError, NotFoundError
 from nassort.services.util import to_i64
@@ -32,9 +32,41 @@ def _overlaps(a: str, b: str) -> bool:
 
 
 class RootsService:
-    def __init__(self, db: Database, probe: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self,
+        db: Database,
+        probe: dict[str, Any] | None = None,
+        *,
+        proc_mounts: Path = Path("/proc/mounts"),
+        config_dir: Path | None = None,
+    ) -> None:
         self.db = db
         self.probe = probe or {}
+        self.proc_mounts = proc_mounts
+        self.config_dir = config_dir
+
+    def suggestions(self) -> list[dict[str, Any]]:
+        """Carpetas montadas que aún no son raíces (D-057). Solo propone: no registra nada."""
+        try:
+            text = self.proc_mounts.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return []
+        rows = self._rows()
+        registered = [r["path"] for r in rows if r["origin"] == "mount"]
+        exclude = [self.config_dir.as_posix()] if self.config_dir else []
+        out = []
+        for m in container_mounts(text, exclude=exclude):
+            if m.path in registered:
+                continue
+            overlaps = next((p for p in registered if _overlaps(p, m.path)), None)
+            out.append({
+                "path": m.path,
+                "fstype": m.fstype,
+                "read_only": m.read_only,
+                "kind": "source" if m.read_only else "dest",
+                "overlaps": overlaps,
+            })  # fmt: skip
+        return out
 
     def _rows(self) -> list[dict[str, Any]]:
         return self.db.library.readers.read(

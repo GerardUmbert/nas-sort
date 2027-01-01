@@ -27,6 +27,7 @@ en `/openapi.json` y una consola interactiva en `/docs`.
 | Método y ruta | Uso |
 | --- | --- |
 | `GET /api/roots` · `POST /api/roots` | Listar y añadir raíces (`path`, `kind`: `source`/`dest`) |
+| `GET /api/roots/suggestions` | Carpetas montadas que aún no son raíces (`path`, `read_only`, `kind` propuesto, `overlaps`). No registra nada (D-057) |
 | `GET /api/roots/{id}/tree` | Explorador (carpeta a carpeta, paginado) |
 | `GET /api/roots/{id}/scans` | Escaneos de una raíz |
 | `POST /api/scans` | Escanear una raíz → trabajo |

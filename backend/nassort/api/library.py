@@ -33,6 +33,11 @@ def list_roots(request: Request) -> list[dict[str, Any]]:
     return _svc(request).roots.list()
 
 
+@router.get("/roots/suggestions")
+def root_suggestions(request: Request) -> list[dict[str, Any]]:
+    return _svc(request).roots.suggestions()
+
+
 @router.post("/roots", status_code=201)
 def add_root(request: Request, body: RootIn) -> dict[str, Any]:
     return _svc(request).roots.register(body.path, body.kind)

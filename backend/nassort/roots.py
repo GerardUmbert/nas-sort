@@ -6,6 +6,7 @@ Este módulo solo lee. Nunca crea ficheros para "probar" si una raíz es escribi
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -121,3 +122,53 @@ def validate_roots(sources: Sequence[Path], dests: Sequence[Path]) -> None:
 
 def writable_sources(sources: Iterable[Path], **probe: object) -> list[Path]:
     return [s for s in sources if is_writable(s, **probe)]  # type: ignore[arg-type]
+
+
+# ---------------------------------------------------------------- montajes (D-057)
+
+_VIRTUAL_FS = {
+    "proc", "sysfs", "tmpfs", "devtmpfs", "devpts", "mqueue", "cgroup", "cgroup2", "overlay",
+    "securityfs", "debugfs", "tracefs", "pstore", "bpf", "fusectl", "configfs", "hugetlbfs",
+    "autofs", "nsfs", "binfmt_misc", "shm", "ramfs", "efivarfs", "rpc_pipefs", "selinuxfs",
+}  # fmt: skip
+_SYSTEM_DIRS = ("/proc", "/sys", "/dev", "/etc", "/run", "/tmp", "/usr", "/var", "/bin", "/sbin",
+                "/lib", "/lib64", "/opt", "/app", "/root", "/boot")  # fmt: skip
+_OCTAL_ESCAPE = re.compile(r"\\([0-7]{3})")
+
+
+@dataclass(frozen=True)
+class Mount:
+    path: str
+    fstype: str
+    read_only: bool
+
+
+def _unescape(field: str) -> str:
+    """`/proc/mounts` escribe el espacio como `\\040`, el tabulador como `\\011`…"""
+    return _OCTAL_ESCAPE.sub(lambda m: chr(int(m.group(1), 8)), field)
+
+
+def _under(path: str, base: str) -> bool:
+    return path == base or path.startswith(base.rstrip("/") + "/")
+
+
+def container_mounts(
+    mounts_text: str, *, exclude: Iterable[str] = (), is_dir: Callable[[str], bool] = os.path.isdir
+) -> list[Mount]:
+    """Carpetas montadas que podrían ser raíces: sin montajes del sistema ni los excluidos."""
+    excluded = [e.rstrip("/") or "/" for e in exclude]
+    seen: dict[str, Mount] = {}
+    for line in mounts_text.splitlines():
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        path, fstype = _unescape(parts[1]), parts[2]
+        if fstype in _VIRTUAL_FS or path == "/":
+            continue
+        if any(_under(path, d) for d in _SYSTEM_DIRS) or any(_under(path, e) for e in excluded):
+            continue
+        if not is_dir(path):
+            continue
+        # El último montaje en un mismo punto es el que se ve.
+        seen[path] = Mount(path, fstype, "ro" in parts[3].split(","))
+    return sorted(seen.values(), key=lambda m: m.path)

@@ -7,10 +7,42 @@ from nassort.roots import (
     ST_RDONLY,
     RootKind,
     RootsOverlapError,
+    container_mounts,
     describe_root,
     is_writable,
     validate_roots,
 )
+
+# `/proc/mounts` de un contenedor de Unraid con tres carpetas de originales (D-057).
+MOUNTS = """\
+overlay / overlay rw,relatime,lowerdir=/x 0 0
+proc /proc proc rw,nosuid,nodev,noexec,relatime 0 0
+tmpfs /dev tmpfs rw,nosuid,size=65536k,mode=755 0 0
+sysfs /sys sysfs ro,nosuid,nodev,noexec,relatime 0 0
+shfs /mnt/user/movies fuse.shfs ro,nosuid,nodev,noatime 0 0
+shfs /mnt/user/anime\\040catala fuse.shfs ro,nosuid,nodev,noatime 0 0
+shfs /mnt/user/downloads/completed_and_sharing fuse.shfs ro,nosuid,nodev,noatime 0 0
+/dev/nvme0n1p1 /dest btrfs rw,noatime,ssd 0 0
+/dev/nvme0n1p1 /config btrfs rw,noatime,ssd 0 0
+/dev/nvme0n1p1 /config/cache btrfs rw,noatime,ssd 0 0
+/dev/loop2 /etc/hosts btrfs rw,noatime 0 0
+/dev/loop2 /etc/resolv.conf btrfs rw,noatime 0 0
+"""
+
+
+def test_montajes_del_contenedor():
+    got = container_mounts(MOUNTS, exclude=["/config"], is_dir=lambda p: True)
+    assert [(m.path, m.read_only) for m in got] == [
+        ("/dest", False),
+        ("/mnt/user/anime catala", True),  # `\040` es un espacio
+        ("/mnt/user/downloads/completed_and_sharing", True),
+        ("/mnt/user/movies", True),
+    ]
+
+
+def test_montajes_que_no_son_carpetas_no_cuentan():
+    got = container_mounts(MOUNTS, exclude=["/config"], is_dir=lambda p: p != "/dest")
+    assert "/dest" not in [m.path for m in got]
 
 
 def _listing(root: Path) -> list[str]:

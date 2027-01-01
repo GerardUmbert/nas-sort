@@ -15,6 +15,23 @@ cada una, si existe y si es de solo lectura o de lectura y escritura.
 Elige *Originales* o *Librería ordenada*, escribe la ruta **dentro del contenedor** y pulsa
 *Añadir*. Las raíces de originales y de destino no pueden solaparse.
 
+### Carpetas montadas en el contenedor
+
+Cada entrada *Path* de la plantilla de Unraid es una carpeta montada en el contenedor. Las que aún
+no son raíces salen en la tabla *Carpetas montadas en el contenedor*, leídas de `/proc/mounts`:
+
+- Las de solo lectura (`ro`) se proponen como *Originales*; las de escritura (`rw`), como
+  *Librería ordenada*. Puedes cambiar el tipo antes de pulsar *Añadir*.
+- No salen las del sistema (`/proc`, `/etc`…), `/config` ni las ya añadidas.
+- Si una está dentro de una raíz ya añadida, o la contiene, se avisa: añadir las dos haría
+  escanear esos ficheros dos veces.
+- Nada se añade solo.
+
+Para tener originales en varias carpetas (`/mnt/user/movies`, `/mnt/user/anime`…), añade en la
+plantilla una entrada *Path* por carpeta, en `ro` y con la **misma ruta en el host y en el
+contenedor**. Los symlinks guardan la ruta de dentro del contenedor, y Jellyfin tiene que verla
+igual: monta en Jellyfin las mismas carpetas con las mismas rutas.
+
 ## Escanear
 
 *Escanear* recorre la raíz con `os.scandir`, sin seguir symlinks y sin abrir ningún fichero.

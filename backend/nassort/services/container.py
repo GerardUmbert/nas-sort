@@ -58,7 +58,7 @@ def build_services(
     transport_factory: TransportFactory | None = None,
     sleep=None,
 ) -> Services:
-    roots = RootsService(db)
+    roots = RootsService(db, proc_mounts=config.proc_mounts, config_dir=config.config_dir)
     settings = SettingsService(db)
     warnings: list[str] = []
     status = StatusService(config, roots, extra_warnings=warnings)

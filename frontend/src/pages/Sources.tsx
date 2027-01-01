@@ -57,6 +57,13 @@ export function SourcesPage({ args, onChange }: { args: string[]; onChange: () =
           ))}
         </tbody>
       </table>
+      <MountSuggestions
+        key={roots.data?.length ?? 0}
+        onAdded={() => {
+          roots.reload();
+          onChange();
+        }}
+      />
       <AddRoot
         onAdded={() => {
           roots.reload();
@@ -118,6 +125,80 @@ function RootRow({ root, onChange }: { root: Root; onChange: () => void }) {
             )}
           </>
         )}
+        {error && <span className="error"> {error}</span>}
+      </td>
+    </tr>
+  );
+}
+
+type Suggestion = {
+  path: string;
+  fstype: string;
+  read_only: boolean;
+  kind: "source" | "dest";
+  overlaps: string | null;
+};
+
+function MountSuggestions({ onAdded }: { onAdded: () => void }) {
+  const list = useApi<Suggestion[]>("/api/roots/suggestions");
+  if (!list.data?.length) return null;
+  return (
+    <section className="box" aria-label="Carpetas montadas">
+      <h2>Carpetas montadas en el contenedor</h2>
+      <p className="muted">
+        Las entradas <em>Path</em> de la plantilla que aún no son raíces. Añade las que quieras; nada
+        se registra solo.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Ruta</th>
+            <th scope="col">Acceso</th>
+            <th scope="col">Añadir como</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.data.map((s) => (
+            <SuggestionRow key={s.path} s={s} onAdded={onAdded} />
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function SuggestionRow({ s, onAdded }: { s: Suggestion; onAdded: () => void }) {
+  const [kind, setKind] = useState<"source" | "dest">(s.kind);
+  const [error, setError] = useState<string | null>(null);
+  const add = async () => {
+    setError(null);
+    try {
+      await api.post("/api/roots", { path: s.path, kind });
+      onAdded();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  return (
+    <tr>
+      <td>
+        <code>{s.path}</code>
+        {s.overlaps && (
+          <span className="muted">
+            {" "}
+            · se solapa con <code>{s.overlaps}</code>: sus ficheros se escanearían dos veces
+          </span>
+        )}
+      </td>
+      <td>{s.read_only ? "Solo lectura" : "Lectura y escritura"}</td>
+      <td>
+        <select value={kind} onChange={(e) => setKind(e.target.value as "source" | "dest")} aria-label="Tipo">
+          <option value="source">Originales</option>
+          <option value="dest">Librería ordenada</option>
+        </select>{" "}
+        <button type="button" onClick={add}>
+          Añadir
+        </button>
         {error && <span className="error"> {error}</span>}
       </td>
     </tr>

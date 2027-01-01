@@ -82,6 +82,20 @@
     </table>
   </div>
 
+  <h3 id="varias-carpetas" class="reveal">Originales en varias carpetas</h3>
+  <p class="reveal">Si los originales no cuelgan de una sola carpeta (por ejemplo <code>/mnt/user/movies</code>,
+  <code>/mnt/user/anime</code> y <code>/mnt/user/downloads/completed_and_sharing</code>), añade en la plantilla una
+  entrada <em>Path</em> por carpeta (<em>Add another Path, Port, Variable…</em>):</p>
+  <ul class="reveal">
+    <li>en modo <strong>ro</strong>;</li>
+    <li>con la <strong>misma ruta</strong> en el host y en el contenedor (<code>/mnt/user/anime</code> →
+    <code>/mnt/user/anime</code>). Los symlinks guardan la ruta de dentro del contenedor y Jellyfin tiene que
+    verla igual.</li>
+  </ul>
+  <p class="reveal">Al arrancar, <em>Fuentes</em> muestra las carpetas montadas que aún no son raíces: pulsa
+  <em>Añadir</em> en cada una. No hace falta escribir ninguna ruta. En Jellyfin, monta esas mismas carpetas con
+  las mismas rutas.</p>
+
   <h2 id="variables" class="reveal">Variables</h2>
   <div class="table-scroll reveal">
     <table>
@@ -102,7 +116,8 @@
 
   <h2 id="jellyfin" class="reveal">Jellyfin</h2>
   <ul class="reveal">
-    <li>Monta también los originales en <code>/mnt/user/media</code> (puede ser <code>ro</code>): los symlinks apuntan a esa ruta.</li>
+    <li>Monta también los originales en <code>/mnt/user/media</code> (puede ser <code>ro</code>): los symlinks apuntan a esa ruta.
+    Si tienes varias carpetas de originales, móntalas todas, cada una con la misma ruta que en nas-sort.</li>
     <li>Monta la librería ordenada (por ejemplo <code>/mnt/cache/nas-sort</code>) y añade como bibliotecas sus
     carpetas <code>Series</code> (tipo series) y <code>Movies</code> (tipo películas).</li>
     <li>Desactiva <em>fusionar series repartidas en varias carpetas</em>, para que cada variante se vea aparte.</li>

@@ -14,6 +14,8 @@ Al arrancar por primera vez se registran solas las raíces por defecto:
 - `/dest` como librería ordenada.
 
 En *Fuentes* puedes añadir otras, por ejemplo solo una subcarpeta (`/mnt/user/media/anime catala`).
+Si en la plantilla montaste más carpetas de originales, salen en *Carpetas montadas en el
+contenedor*: pulsa *Añadir* en cada una.
 
 ## 2. Pon una clave de metadatos
 
