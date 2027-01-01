@@ -17,9 +17,11 @@ como notas de la GitHub Release.
   episodio.
 - Layout `versions`: las variantes de una misma obra se muestran en Jellyfin como versiones
   (`SxxEyy - 1080p`).
-- Servidor MCP en `/mcp` con token: una IA puede leer la librería y proponer identificaciones,
-  episodios, correcciones de grupos y planes borrador. No puede aplicar nada; las propuestas
-  esperan a que las aceptes en la pantalla de propuestas.
+- Servidor MCP en `/mcp` con token: un agente de IA puede leer la librería y proponer
+  identificaciones, episodios, correcciones de grupos y planes.
+- Con permisos que se activan en Ajustes, el agente también puede lanzar análisis, decidir
+  propuestas, y aplicar o deshacer planes con las mismas comprobaciones que la interfaz. Todo
+  queda con autor `ai`.
 
 ## [0.1.0]
 

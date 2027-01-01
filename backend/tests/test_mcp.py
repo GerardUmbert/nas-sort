@@ -1,6 +1,7 @@
-"""Servidor MCP (spec `mcp-server`): token, protocolo, herramientas de lectura y propuestas.
+"""Servidor MCP (spec `mcp-server`): token, protocolo y herramientas por niveles (D-045, D-046).
 
-La IA nunca aplica nada: las propuestas quedan pendientes y solo el usuario las acepta.
+Sin permisos extra, la IA solo lee y propone. Con `mcp_allow_jobs` lanza análisis y decide
+propuestas; con `mcp_allow_apply` aplica y deshace en el destino, nunca en los originales.
 Árbol sintético en `tmp_path` y red falsa.
 """
 
@@ -21,9 +22,15 @@ TOKEN = "token-de-prueba-0123456789"
 READ_TOOLS = {
     "get_status", "list_roots", "list_series", "get_series", "get_episode_matrix",
     "get_versions", "list_unassigned_files", "search_metadata", "list_proposals", "list_plans",
-    "get_plan", "get_plan_ops", "list_runs", "get_run_ops", "get_link_health",
+    "get_plan", "get_plan_ops", "list_runs", "get_run_ops", "get_link_health", "get_job",
+    "list_jobs", "preflight_plan", "undo_preview",
 }  # fmt: skip
 PROPOSE_TOOLS = {"propose_identification", "propose_mapping", "propose_group_change", "draft_plan"}
+JOB_TOOLS = {
+    "scan_root", "analyze_root", "identify_series", "probe_quality", "check_links",
+    "accept_proposal", "reject_proposal", "cancel_job",
+}  # fmt: skip
+APPLY_TOOLS = {"apply_plan", "undo_run", "repair_links"}
 
 
 @pytest.fixture
@@ -106,23 +113,41 @@ def test_el_token_nunca_sale_por_la_api(client):
 # ------------------------------------------------------------------ lista cerrada
 
 
-def test_lista_cerrada_sin_herramientas_de_escritura(client):
-    client.app.state.services.settings.update({"mcp_token": TOKEN})
+def _names(c) -> set[str]:
+    return {t["name"] for t in rpc(c, "tools/list")["result"]["tools"]}
+
+
+def test_lista_cerrada_por_niveles(client):
+    svc = client.app.state.services
+    svc.settings.update({"mcp_token": TOKEN})
+    # Por defecto: leer y proponer, nada más.
+    assert _names(client) == READ_TOOLS | PROPOSE_TOOLS
+    assert "Permitir al agente aplicar" in call(client, "apply_plan", plan_id=1, confirm=1)["error"]
+    assert "lanzar análisis" in call(client, "scan_root", root_id=1)["error"]
+
+    svc.settings.update({"mcp_allow_jobs": True})
+    assert _names(client) == READ_TOOLS | PROPOSE_TOOLS | JOB_TOOLS
+    svc.settings.update({"mcp_allow_jobs": "false", "mcp_allow_apply": "true"})
+    assert _names(client) == READ_TOOLS | PROPOSE_TOOLS | APPLY_TOOLS
+    svc.settings.update({"mcp_allow_jobs": True})
     tools = rpc(client, "tools/list")["result"]["tools"]
-    names = {t["name"] for t in tools}
-    assert names == READ_TOOLS | PROPOSE_TOOLS
-    banned = ("apply", "execute", "undo", "repair", "delete", "setting", "mode", "write", "scan")
-    assert not [n for n in names if any(b in n for b in banned)]
+    assert {t["name"] for t in tools} == {t.name for t in TOOLS}
+
+    # Nunca hay herramientas de ajustes, modo, borrado genérico ni originales.
+    banned = ("setting", "mode", "delete", "rename", "move", "token", "write")
+    assert not [t.name for t in TOOLS if any(b in t.name for b in banned)]
     for t in tools:
         assert t["inputSchema"]["type"] == "object"
-        assert t["annotations"]["destructiveHint"] is False
         assert t["annotations"]["readOnlyHint"] == (t["name"] in READ_TOOLS)
-    assert len(TOOLS) == len(names)
+        assert t["annotations"]["destructiveHint"] == (t["name"] in APPLY_TOOLS)
+    # Los ajustes de permisos no aceptan valores raros.
+    r = client.put("/api/settings", json={"mcp_allow_apply": "quizá"})
+    assert r.status_code == 422 or r.status_code == 400
 
 
 def test_errores_de_herramienta(client):
     client.app.state.services.settings.update({"mcp_token": TOKEN})
-    out = rpc(client, "tools/call", {"name": "apply_plan", "arguments": {}})
+    out = rpc(client, "tools/call", {"name": "format_disk", "arguments": {}})
     assert out["error"]["code"] == -32602
     assert "no admitidos" in call(client, "list_series", nope=1)["error"]
     assert "entero" in call(client, "get_series", group_id="x")["error"]
@@ -250,7 +275,7 @@ def test_plan_borrador_solo_en_bd(client, tmp_path):
     gid = _group(svc, "Dragon Ball Z", "HD")["id"]
 
     plan = call(client, "draft_plan", group_ids=[gid])
-    assert plan["author"] == "ai" and "usuario" in plan["note"]
+    assert plan["author"] == "ai" and "no se ha escrito nada" in plan["note"]
     detail = call(client, "get_plan", plan_id=plan["id"])
     assert detail["folders"]
     ops = call(client, "get_plan_ops", plan_id=plan["id"], limit=5)
@@ -259,3 +284,97 @@ def test_plan_borrador_solo_en_bd(client, tmp_path):
 
     assert list(dest.iterdir()) == []  # nada en disco
     assert snapshot(base) == before
+
+
+# ------------------------------------------------------------------ agente con permisos
+
+
+def _job_done(c, job_id, timeout=120):
+    c.app.state.services.jobs.wait(job_id, timeout=timeout)
+    job = call(c, "get_job", job_id=job_id)
+    assert job["status"] == "done", job
+    return job
+
+
+def test_agente_lanza_analisis_y_decide_propuestas(client, tmp_path):
+    svc, root, base = _ready(client, tmp_path)
+    svc.settings.update({"mcp_allow_jobs": True})
+    before = snapshot(base)
+
+    for name in ("scan_root", "analyze_root"):
+        job = _job_done(client, call(client, name, root_id=root["id"])["job_id"])
+        assert job["author"] == "ai"
+    _job_done(client, call(client, "identify_series", root_id=root["id"])["job_id"])
+    assert "group_id o root_id" in call(client, "probe_quality")["error"]
+    _job_done(client, call(client, "check_links")["job_id"])
+    assert [j["kind"] for j in call(client, "list_jobs", limit=2)["items"]] == [
+        "link_check", "identify",
+    ]  # fmt: skip
+
+    gid = _group(svc, "Dragon Ball Z", "HD")["id"]
+    fid = next(f["id"] for f in svc.groups.get(gid)["files"] if f["role"] == "video")
+    p = call(client, "propose_mapping", file_id=fid, season=3, episode=33, reason="Pedido")
+    r = call(client, "accept_proposal", proposal_id=p["id"])
+    assert r["proposal"]["status"] == "accepted" and r["proposal"]["decided_by"] == "ai"
+    assert _mapping(svc, fid) == {"season": 3, "episode": 33, "author": "ai"}
+    assert "decidida" in call(client, "reject_proposal", proposal_id=p["id"])["error"]
+
+    # Un recálculo automático no pisa lo que decidió el agente (como no pisa lo del usuario).
+    ident = svc.identify.identification(gid)
+    svc.identify.remap(ident["provider"], ident["provider_id"], ident["ordering"])
+    assert _mapping(svc, fid)["author"] == "ai"
+    assert call(client, "cancel_job", job_id=999_999)["cancelled"] is False
+    assert snapshot(base) == before
+
+
+def test_agente_aplica_y_deshace_con_confirmacion(tmp_path, net):  # noqa: F811
+    from dataclasses import replace
+
+    from nassort.config import Mode
+    from tests.test_execution import _ro_probe
+
+    app = create_app(replace(_config(tmp_path), mode=Mode.WRITE),
+                     transport_factory=fakes.factory(net))  # fmt: skip
+    with TestClient(app) as c:
+        svc = c.app.state.services
+        (tmp_path / "media").mkdir()
+        svc.roots.probe = _ro_probe(tmp_path / "media")
+        svc, _root, base = _ready(c, tmp_path)
+        dest = tmp_path / "dest"
+        dest.mkdir()
+        svc.roots.register(str(dest), "dest")
+        before = snapshot(base)
+        gid = _group(svc, "dragonball", "SD")["id"]
+        plan = call(c, "draft_plan", group_ids=[gid])
+        pid = plan["id"]
+
+        # Sin permiso de aplicar no puede, aunque el modo sea escritura.
+        assert "desactivada" in call(c, "apply_plan", plan_id=pid, confirm=1)["error"]
+        svc.settings.update({"mcp_allow_apply": True})
+
+        pf = call(c, "preflight_plan", plan_id=pid)
+        assert pf["ok"] and pf["ops"] == plan["stats"]["ops"]
+        assert "número de operaciones" in call(c, "apply_plan", plan_id=pid, confirm=1)["error"]
+        job = _job_done(c, call(c, "apply_plan", plan_id=pid, confirm=pf["ops"])["job_id"])
+        assert job["author"] == "ai"
+        run = call(c, "list_runs", limit=1)["items"][0]
+        assert run["status"] == "done" and run["author"] == "ai"
+        assert any(p.is_symlink() for p in dest.rglob("*"))
+
+        pv = call(c, "undo_preview", run_id=run["id"])
+        assert pv["remove"] == pf["ops"]
+        assert "entradas" in call(c, "undo_run", run_id=run["id"], confirm=0)["error"]
+        _job_done(c, call(c, "undo_run", run_id=run["id"], confirm=pv["remove"])["job_id"])
+        assert list(dest.iterdir()) == []
+        assert "lista" in call(c, "repair_links", items=[])["error"]
+        assert snapshot(base) == before  # los originales, intactos
+
+
+def test_agente_no_aplica_en_modo_lectura(client, tmp_path):
+    svc, _root, _base = _ready(client, tmp_path)
+    svc.settings.update({"mcp_allow_apply": True})
+    gid = _group(svc, "Dragon Ball Z", "HD")["id"]
+    plan = call(client, "draft_plan", group_ids=[gid])
+    out = call(client, "apply_plan", plan_id=plan["id"], confirm=plan["stats"]["ops"])
+    body = json.loads(out["error"])
+    assert "solo lectura" in json.dumps(body["checks"], ensure_ascii=False)

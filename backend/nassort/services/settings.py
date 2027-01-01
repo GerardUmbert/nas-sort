@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -9,10 +10,22 @@ from nassort.db import Database
 from nassort.services.errors import InvalidInputError
 
 
+def flag(value: Any) -> bool:
+    """Sí/no. Acepta booleanos y su texto; cualquier otra cosa es un error."""
+    if isinstance(value, bool):
+        return value
+    text = str(value).strip().lower()
+    if text in ("1", "true", "yes", "on", "si", "sí"):
+        return True
+    if text in ("0", "false", "no", "off", ""):
+        return False
+    raise ValueError(value)
+
+
 @dataclass(frozen=True)
 class Setting:
     default: Any
-    kind: type
+    kind: Callable[[Any], Any]
     secret: bool = False
     minimum: int | None = None
     maximum: int | None = None
@@ -29,6 +42,9 @@ SETTINGS: dict[str, Setting] = {
     "jellyfin_url": Setting("", str),
     "jellyfin_api_key": Setting("", str, secret=True),
     "mcp_token": Setting("", str, secret=True),
+    # D-046: lo que un agente puede hacer por MCP además de leer y proponer.
+    "mcp_allow_jobs": Setting(False, flag),
+    "mcp_allow_apply": Setting(False, flag),
     "apply_pause_ms": Setting(0, int, minimum=0, maximum=5000),
 }
 

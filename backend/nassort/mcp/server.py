@@ -10,7 +10,7 @@ import logging
 from typing import Any
 
 from nassort import __version__
-from nassort.mcp.tools import BY_NAME, TOOLS
+from nassort.mcp.tools import BY_NAME, LEVEL_LABEL, TOOLS, enabled
 from nassort.services.container import Services
 from nassort.services.errors import ServiceError
 
@@ -25,11 +25,13 @@ INVALID_PARAMS = -32602
 INTERNAL_ERROR = -32603
 
 INSTRUCTIONS = (
-    "nas-sort ordena una librería de series y películas para Jellyfin sin tocar los originales."
-    " Con estas herramientas puedes leer lo que ha detectado y crear propuestas (identificar,"
-    " asignar episodios, corregir grupos) o planes borrador. Nada se aplica hasta que el usuario"
-    " lo acepta en la interfaz; no hay herramientas para aplicar, deshacer ni cambiar ajustes."
-    " Explica siempre el motivo en `reason`."
+    "nas-sort ordena una librería de series y películas para Jellyfin sin tocar los originales:"
+    " crea en otro disco carpetas con symlinks a los originales. Sigue las órdenes del usuario."
+    " Flujo habitual: scan_root → analyze_root → identify_series → revisar series, matriz y"
+    " propuestas → draft_plan → preflight_plan → apply_plan con confirm = ops. Los trabajos"
+    " devuelven job_id: consulta get_job hasta que termine. Solo ves las herramientas que el"
+    " usuario ha permitido en Ajustes; ninguna cambia ajustes ni el modo. Explica el motivo de"
+    " cada propuesta en `reason` y no apliques ni deshagas nada que el usuario no haya pedido."
 )
 
 
@@ -46,14 +48,28 @@ def _text(data: Any, is_error: bool = False) -> dict[str, Any]:
     return {"content": [{"type": "text", "text": body}], "isError": is_error}
 
 
+def visible_tools(services: Services) -> list[dict[str, Any]]:
+    """Solo las herramientas de los niveles que el usuario ha permitido en Ajustes (D-046)."""
+    return [t.describe() for t in TOOLS if enabled(services, t)]
+
+
 def call_tool(services: Services, name: str, args: dict[str, Any]) -> dict[str, Any]:
     tool = BY_NAME[name]
+    if not enabled(services, tool):
+        return _text(
+            f"{name} está desactivada: el usuario tiene que activar «{LEVEL_LABEL[tool.level]}»"
+            " en Ajustes.",
+            True,
+        )
     unknown = set(args) - set(tool.schema.get("properties", {}))
     if unknown:
         return _text(f"Argumentos no admitidos: {sorted(unknown)}", True)
     try:
         return _text(tool.handler(services, args))
     except ServiceError as e:
+        checks = getattr(e, "preflight", None)
+        if checks is not None:  # comprobaciones previas fallidas: la IA ve cuáles
+            return _text({"error": str(e), "checks": checks.get("checks", [])}, True)
         return _text(str(e), True)
     except (KeyError, TypeError, ValueError) as e:
         return _text(f"Argumentos no válidos: {e}", True)
@@ -91,7 +107,7 @@ def handle(services: Services, msg: Any) -> dict[str, Any] | None:
     if method == "ping":
         return _result(msg_id, {})
     if method == "tools/list":
-        return _result(msg_id, {"tools": [t.describe() for t in TOOLS]})
+        return _result(msg_id, {"tools": visible_tools(services)})
     if method == "tools/call":
         name = params.get("name")
         args = params.get("arguments") or {}

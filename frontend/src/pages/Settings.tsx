@@ -3,7 +3,7 @@ import { api } from "../api";
 import { useApi } from "../hooks";
 
 type Secret = { set: boolean };
-type Settings = Record<string, string | number | Secret>;
+type Settings = Record<string, string | number | boolean | Secret>;
 
 const LABELS: Record<string, string> = {
   scan_pause_ms: "Pausa entre carpetas al escanear (ms)",
@@ -15,7 +15,9 @@ const LABELS: Record<string, string> = {
   tvdb_pin: "PIN de suscriptor de TheTVDB (opcional)",
   jellyfin_url: "URL de Jellyfin (solo lectura)",
   jellyfin_api_key: "Token de Jellyfin (clave de API o token de sesión de un usuario)",
-  mcp_token: "Token del servidor MCP en /mcp (vacío = apagado; la IA solo lee y propone)",
+  mcp_token: "Token del servidor MCP en /mcp (vacío = apagado; sin más permisos, el agente solo lee y propone)",
+  mcp_allow_jobs: "Permitir al agente lanzar análisis y decidir propuestas",
+  mcp_allow_apply: "Permitir al agente aplicar, deshacer y reparar (necesita el modo escritura)",
   apply_pause_ms: "Pausa entre operaciones al aplicar (ms)",
 };
 
@@ -51,7 +53,13 @@ export function SettingsPage() {
           {Object.entries(settings.data).map(([key, value]) => (
             <label key={key}>
               <span>{LABELS[key] ?? key}</span>
-              {isSecret(value) ? (
+              {typeof value === "boolean" ? (
+                <input
+                  type="checkbox"
+                  checked={draft[key] !== undefined ? draft[key] === "true" : value}
+                  onChange={(e) => setDraft({ ...draft, [key]: String(e.target.checked) })}
+                />
+              ) : isSecret(value) ? (
                 <input
                   type="password"
                   autoComplete="off"

@@ -189,6 +189,12 @@ class JobManager:
         )
         return [dict(r) for r in rows]
 
+    def recent(self, limit: int = 20) -> list[dict[str, Any]]:
+        rows = self.db.library.readers.read(
+            lambda c: c.execute("SELECT * FROM jobs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        )
+        return [dict(r) for r in rows]
+
     def wait(self, job_id: int, timeout: float = 30.0) -> None:
         """Espera a que el trabajo termine (para tests y para el apagado)."""
         deadline = time.monotonic() + timeout

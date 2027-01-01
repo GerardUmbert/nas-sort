@@ -39,7 +39,7 @@ Estados: `propuesta` · `aceptada` · `reemplazada por D-XXX` · `retirada`
 | D-018 | 2027-01-01 | Los originales se montan siempre en solo lectura, también al aplicar; el destino es un montaje aparte en lectura-escritura. Aplicar se niega si algún origen es escribible. Reemplaza D-012 | aceptada | add-foundations |
 | D-019 | 2027-01-01 | Los originales se montan en nas-sort y en Jellyfin en la misma ruta absoluta que en el host, para que los symlinks resuelvan igual en todas partes | aceptada | add-foundations |
 | D-020 | 2027-01-01 | Hardlinks fuera de la primera versión; el FS Guard trabaja solo con symlinks, copias de ficheros pequeños y NFO | aceptada | add-foundations |
-| D-021 | 2027-01-01 | Servidor MCP (fase 7) para que una IA lea y proponga cambios; nunca aplica ni deshace; las propuestas esperan aceptación humana en la UI | aceptada | add-foundations |
+| D-021 | 2027-01-01 | Servidor MCP (fase 7) para que una IA lea y proponga cambios; nunca aplica ni deshace; las propuestas esperan aceptación humana en la UI | sustituida por D-046 | add-foundations |
 | D-022 | 2027-01-01 | Reglas y memoria del proyecto en el repo (`AGENTS.md`, importado por `CLAUDE.md`), para cualquier persona o IA que colabore por git | aceptada | add-foundations |
 | D-023 | 2027-01-01 | El escaneo solo lee metadatos (`scandir`/`lstat`), nunca abre ficheros ni sigue enlaces de carpeta | aceptada | add-library-inventory |
 | D-024 | 2027-01-01 | Las raíces importadas de un inventario TSV son de solo consulta: no se escanean ni sirven para aplicar | aceptada | add-library-inventory |
@@ -63,4 +63,5 @@ Estados: `propuesta` · `aceptada` · `reemplazada por D-XXX` · `retirada`
 | D-042 | 2027-01-01 | Layout `versions` solo dentro de una misma identificación, con `SxxEyy - <etiqueta>` sin colisiones | aceptada | add-version-merging |
 | D-043 | 2027-01-01 | MCP propio (JSON-RPC 2.0 por `POST /mcp`, sin sesiones ni dependencias nuevas); el paquete solo importa servicios | aceptada | add-mcp-server |
 | D-044 | 2027-01-01 | MCP con token Bearer obligatorio; sin `mcp_token` está apagado; `Origin` de otro host rechazado | aceptada | add-mcp-server |
-| D-045 | 2027-01-01 | Lista cerrada de herramientas: leer y proponer (autor `ai`, pendiente); aceptar lo hace el usuario con autor `user` | aceptada | add-mcp-server |
+| D-045 | 2027-01-01 | Lista cerrada de herramientas: leer y proponer (autor `ai`, pendiente); aceptar lo hace el usuario con autor `user` | sustituida por D-046 | add-mcp-server |
+| D-046 | 2027-01-01 | Niveles de permisos del MCP: leer y proponer siempre; trabajos y decidir propuestas con `mcp_allow_jobs`; aplicar, deshacer y reparar con `mcp_allow_apply` (mismas comprobaciones que la UI); todo con autor `ai` | aceptada | add-mcp-actions |

@@ -156,14 +156,16 @@ class ProposalsService:
         out["payload"] = json.loads(out.pop("payload_json"))
         return out
 
-    def _decide(self, proposal_id: int, status: str) -> None:
+    def _decide(self, proposal_id: int, status: str, by: Author) -> None:
+        if by not in (Author.USER, Author.AI):
+            raise InvalidInputError("Una propuesta la decide el usuario o su agente")
         ts = now_iso()
         changed = self.db.library.writer.run(
             lambda c: (
                 c.execute(
-                    "UPDATE proposals SET status = ?, decided_at = ?, decided_by = 'user'"
+                    "UPDATE proposals SET status = ?, decided_at = ?, decided_by = ?"
                     " WHERE id = ? AND status = 'pending'",
-                    (status, ts, proposal_id),
+                    (status, ts, by.value, proposal_id),
                 ).rowcount
             )
         )
@@ -171,10 +173,15 @@ class ProposalsService:
             raise ConflictError("La propuesta ya estaba decidida")
 
     def accept(
-        self, proposal_id: int, choice: int = 0, ordering: str | None = None
+        self,
+        proposal_id: int,
+        choice: int = 0,
+        ordering: str | None = None,
+        *,
+        by: Author = Author.USER,
     ) -> dict[str, Any]:
-        """Aceptar una propuesta es una decisión del usuario: la identificación queda con autor
-        `user`, aunque la propuesta la hiciera una regla o una IA."""
+        """Aceptar es una decisión: el cambio queda con el autor de quien acepta (`user` desde la
+        interfaz, `ai` si lo hace un agente por MCP, D-046), no con el de quien propuso."""
         p = self.get(proposal_id)
         if p["status"] != "pending":
             raise ConflictError("La propuesta ya estaba decidida")
@@ -182,14 +189,14 @@ class ProposalsService:
         if p["kind"] == "mapping":
             x = p["payload"]
             result = self.identify.set_mapping(
-                x["file_id"], x["season"], x["episode"], x.get("episode_end"), Author.USER
+                x["file_id"], x["season"], x["episode"], x.get("episode_end"), by
             )
-            self._decide(proposal_id, "accepted")
+            self._decide(proposal_id, "accepted", by)
             return {"proposal": self.get(proposal_id), "mapping": result}
         if p["kind"] == "group_edit":
             x = p["payload"]
-            group = self.groups.update(x["group_id"], x["changes"], Author.USER)
-            self._decide(proposal_id, "accepted")
+            group = self.groups.update(x["group_id"], x["changes"], by)
+            self._decide(proposal_id, "accepted", by)
             return {"proposal": self.get(proposal_id), "group": group}
         if p["kind"] != "identification":
             raise InvalidInputError(f"Tipo de propuesta no admitido: {p['kind']}")
@@ -210,7 +217,7 @@ class ProposalsService:
         )
         if not existing:
             raise ConflictError("Los grupos de la propuesta ya no existen")
-        self._decide(proposal_id, "accepted")
+        self._decide(proposal_id, "accepted", by)
         result = self.identify.set_manual(
             existing[0],
             provider=c["provider"],
@@ -218,7 +225,7 @@ class ProposalsService:
             ordering=ordering,
             media_type=c.get("media_type"),
             apply_to_siblings=True,
-            author=Author.USER,
+            author=by,
         )
         marks = ",".join("?" * len(existing))
         self.db.library.writer.run(
@@ -229,6 +236,6 @@ class ProposalsService:
         )
         return {"proposal": self.get(proposal_id), **result}
 
-    def reject(self, proposal_id: int) -> dict[str, Any]:
-        self._decide(proposal_id, "rejected")
+    def reject(self, proposal_id: int, *, by: Author = Author.USER) -> dict[str, Any]:
+        self._decide(proposal_id, "rejected", by)
         return self.get(proposal_id)

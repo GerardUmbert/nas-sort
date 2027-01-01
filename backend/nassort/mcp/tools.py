@@ -1,4 +1,13 @@
-"""Herramientas MCP: lectura y propuestas. Lista cerrada; nada aplica ni escribe en disco."""
+"""Herramientas MCP en una lista cerrada, por niveles (D-045, D-046).
+
+- `read` y `propose`: siempre disponibles con el token. Leen o crean propuestas y borradores.
+- `jobs`: lanzar análisis (solo leen los originales) y decidir propuestas. Ajuste
+  `mcp_allow_jobs`.
+- `apply`: aplicar, deshacer y reparar en el destino, siempre a través del FS Guard y con la misma
+  comprobación previa y confirmación que la interfaz. Ajuste `mcp_allow_apply`.
+
+Nada cambia ajustes ni el modo, y todo lo que hace un agente queda con autor `ai`.
+"""
 
 from __future__ import annotations
 
@@ -8,9 +17,16 @@ from typing import Any
 
 from nassort.services import Author
 from nassort.services.container import Services
-from nassort.services.errors import InvalidInputError
+from nassort.services.errors import InvalidInputError, NotFoundError
 
 Handler = Callable[[Services, dict[str, Any]], Any]
+
+LEVELS = ("read", "propose", "jobs", "apply")
+LEVEL_SETTING = {"jobs": "mcp_allow_jobs", "apply": "mcp_allow_apply"}
+LEVEL_LABEL = {
+    "jobs": "Permitir al agente lanzar análisis y decidir propuestas",
+    "apply": "Permitir al agente aplicar, deshacer y reparar",
+}
 
 
 @dataclass(frozen=True)
@@ -19,7 +35,7 @@ class Tool:
     description: str
     schema: dict[str, Any]
     handler: Handler
-    read_only: bool = True
+    level: str = "read"
 
     def describe(self) -> dict[str, Any]:
         return {
@@ -27,12 +43,17 @@ class Tool:
             "description": self.description,
             "inputSchema": self.schema,
             "annotations": {
-                "readOnlyHint": self.read_only,
-                "destructiveHint": False,
-                "idempotentHint": self.read_only,
+                "readOnlyHint": self.level == "read",
+                "destructiveHint": self.level == "apply",
+                "idempotentHint": self.level == "read",
                 "openWorldHint": self.name == "search_metadata",
             },
         }
+
+
+def enabled(services: Services, tool: Tool) -> bool:
+    key = LEVEL_SETTING.get(tool.level)
+    return key is None or bool(services.settings.get(key))
 
 
 # ---------------------------------------------------------------------- argumentos
@@ -177,6 +198,26 @@ def _link_health(s: Services, a: dict[str, Any]) -> Any:
     return {**page, **s.links.summary()}
 
 
+def _job(s: Services, a: dict[str, Any]) -> Any:
+    job_id = _req_int(a, "job_id")
+    job = s.jobs.get(job_id)
+    if job is None:
+        raise NotFoundError(f"Trabajo {job_id} no encontrado")
+    return job
+
+
+def _jobs(s: Services, a: dict[str, Any]) -> Any:
+    return {"items": s.jobs.recent(_int(a, "limit", 20, 1, 200) or 20)}
+
+
+def _preflight(s: Services, a: dict[str, Any]) -> Any:
+    return s.execution.preflight(_req_int(a, "plan_id"))
+
+
+def _undo_preview(s: Services, a: dict[str, Any]) -> Any:
+    return s.execution.undo_preview(_req_int(a, "run_id"), _str(a, "prefix", 4096))
+
+
 # ---------------------------------------------------------------------- propuestas
 
 
@@ -221,7 +262,94 @@ def _draft_plan(s: Services, a: dict[str, Any]) -> Any:
         group_ids=_ints(a, "group_ids"), root_id=_int(a, "root_id"), layout=layout,
         author=Author.AI,
     )  # fmt: skip
-    return {**plan, "note": "Borrador guardado; solo el usuario puede aplicarlo desde la interfaz."}
+    return {
+        **plan,
+        "note": "Plan guardado; no se ha escrito nada. Para aplicarlo: preflight_plan y luego"
+        " apply_plan con confirm = ops (si está permitido), o desde la interfaz.",
+    }
+
+
+# ---------------------------------------------------------------------- trabajos (mcp_allow_jobs)
+
+AI = Author.AI.value
+
+
+def _scope(s: Services, a: dict[str, Any]) -> dict[str, Any]:
+    root_id, group_ids = _int(a, "root_id"), _ints(a, "group_ids")
+    if root_id:
+        s.roots.get(root_id)
+    return {k: v for k, v in (("root_id", root_id), ("group_ids", group_ids)) if v}
+
+
+def _scan(s: Services, a: dict[str, Any]) -> Any:
+    root_id = _req_int(a, "root_id")
+    s.scans.check_scannable(root_id)
+    return {"job_id": s.jobs.submit("scan", {"root_id": root_id}, author=AI)}
+
+
+def _analyze(s: Services, a: dict[str, Any]) -> Any:
+    root_id = _req_int(a, "root_id")
+    s.roots.get(root_id)
+    return {"job_id": s.jobs.submit("analyze", {"root_id": root_id}, author=AI)}
+
+
+def _identify(s: Services, a: dict[str, Any]) -> Any:
+    if not s.identify.has_provider():
+        raise InvalidInputError("Falta una clave de TMDB o de TheTVDB en Ajustes")
+    params = {**_scope(s, a), "force": bool(a.get("force", False)), "author": AI}
+    return {"job_id": s.jobs.submit("identify", params, author=AI)}
+
+
+def _probe(s: Services, a: dict[str, Any]) -> Any:
+    group_id, root_id = _int(a, "group_id"), _int(a, "root_id")
+    if not group_id and not root_id:
+        raise InvalidInputError("Indica group_id o root_id")
+    params = {k: v for k, v in (("group_id", group_id), ("root_id", root_id)) if v}
+    params["force"] = bool(a.get("force", False))
+    return {"job_id": s.jobs.submit("probe", params, author=AI)}
+
+
+def _check_links(s: Services, a: dict[str, Any]) -> Any:
+    return {"job_id": s.jobs.submit("link_check", {}, author=AI)}
+
+
+def _accept(s: Services, a: dict[str, Any]) -> Any:
+    return s.proposals.accept(
+        _req_int(a, "proposal_id"), _int(a, "choice", 0, 0, 100) or 0,
+        _str(a, "ordering", 80), by=Author.AI,
+    )  # fmt: skip
+
+
+def _reject(s: Services, a: dict[str, Any]) -> Any:
+    return s.proposals.reject(_req_int(a, "proposal_id"), by=Author.AI)
+
+
+def _cancel(s: Services, a: dict[str, Any]) -> Any:
+    job_id = _req_int(a, "job_id")
+    return {"job_id": job_id, "cancelled": s.jobs.cancel(job_id)}
+
+
+# ---------------------------------------------------------------------- aplicar (mcp_allow_apply)
+
+
+def _apply(s: Services, a: dict[str, Any]) -> Any:
+    return s.execution.execute(_req_int(a, "plan_id"), _int(a, "confirm"), author=Author.AI)
+
+
+def _undo(s: Services, a: dict[str, Any]) -> Any:
+    return s.execution.undo(
+        _req_int(a, "run_id"), prefix=_str(a, "prefix", 4096), confirm=_int(a, "confirm"),
+        author=Author.AI,
+    )  # fmt: skip
+
+
+def _repair(s: Services, a: dict[str, Any]) -> Any:
+    items = a.get("items")
+    if not isinstance(items, list) or not items or len(items) > 100_000:
+        raise InvalidInputError("items debe ser una lista de {run_id, seq, path?}")
+    if not all(isinstance(i, dict) for i in items):
+        raise InvalidInputError("items debe ser una lista de {run_id, seq, path?}")
+    return s.links.repair(items, author=Author.AI)
 
 
 TOOLS: tuple[Tool, ...] = (
@@ -344,7 +472,7 @@ TOOLS: tuple[Tool, ...] = (
     Tool(
         "propose_identification",
         "Propone identificar unos grupos con una serie o película de TMDB/TheTVDB. Queda pendiente"
-        " hasta que el usuario la acepte.",
+        " hasta que se acepte.",
         _obj(
             {
                 "group_ids": {"type": "array", "items": INT},
@@ -359,7 +487,7 @@ TOOLS: tuple[Tool, ...] = (
             ("group_ids", "provider", "provider_id"),
         ),
         _propose_identification,
-        read_only=False,
+        level="propose",
     ),
     Tool(
         "propose_mapping",
@@ -369,7 +497,7 @@ TOOLS: tuple[Tool, ...] = (
             ("file_id", "season", "episode"),
         ),
         _propose_mapping,
-        read_only=False,
+        level="propose",
     ),
     Tool(
         "propose_group_change",
@@ -388,12 +516,12 @@ TOOLS: tuple[Tool, ...] = (
             ("group_id",),
         ),
         _propose_group_change,
-        read_only=False,
+        level="propose",
     ),
     Tool(
         "draft_plan",
-        "Genera un plan borrador (solo se guarda en la base de datos; no escribe en disco). Solo el"
-        " usuario puede aplicarlo.",
+        "Genera un plan (solo se guarda en la base de datos; no escribe en disco). Se aplica con"
+        " preflight_plan y apply_plan, o desde la interfaz.",
         _obj(
             {
                 "group_ids": {"type": "array", "items": INT},
@@ -402,7 +530,140 @@ TOOLS: tuple[Tool, ...] = (
             }
         ),
         _draft_plan,
-        read_only=False,
+        level="propose",
+    ),
+    # ---------------------------------------------------------------- lectura de trabajos
+    Tool(
+        "get_job",
+        "Estado de un trabajo (en cola, en marcha, hecho, fallido): progreso, mensaje y error.",
+        _obj({"job_id": INT}, ("job_id",)),
+        _job,
+    ),
+    Tool(
+        "list_jobs",
+        "Últimos trabajos, del más reciente al más antiguo.",
+        _obj({"limit": INT}),
+        _jobs,
+    ),
+    Tool(
+        "preflight_plan",
+        "Comprobaciones previas de un plan (modo, orígenes en solo lectura, destino, conflictos,"
+        " espacio). Da `ops`, el número que hay que pasar como confirm a apply_plan.",
+        _obj({"plan_id": INT}, ("plan_id",)),
+        _preflight,
+    ),
+    Tool(
+        "undo_preview",
+        "Qué quitaría deshacer una ejecución (entera o una carpeta con `prefix`). Da `remove`, el"
+        " número que hay que pasar como confirm a undo_run.",
+        _obj({"run_id": INT, "prefix": STR}, ("run_id",)),
+        _undo_preview,
+    ),
+    # ---------------------------------------------------------------- trabajos
+    Tool(
+        "scan_root",
+        "Escanea una raíz de origen montada (solo lectura; puede despertar discos)."
+        " Devuelve job_id.",
+        _obj({"root_id": INT}, ("root_id",)),
+        _scan,
+        level="jobs",
+    ),
+    Tool(
+        "analyze_root",
+        "Reagrupa en series y variantes los ficheros escaneados de una raíz. Devuelve job_id.",
+        _obj({"root_id": INT}, ("root_id",)),
+        _analyze,
+        level="jobs",
+    ),
+    Tool(
+        "identify_series",
+        "Identifica en TMDB/TheTVDB una raíz entera o unos grupos. `force` repite también los ya"
+        " identificados automáticamente. Devuelve job_id.",
+        _obj(
+            {
+                "root_id": INT,
+                "group_ids": {"type": "array", "items": INT},
+                "force": {"type": "boolean"},
+            }
+        ),
+        _identify,
+        level="jobs",
+    ),
+    Tool(
+        "probe_quality",
+        "Analiza la calidad con ffprobe de una serie o de una raíz (solo lectura; puede despertar"
+        " discos). Devuelve job_id.",
+        _obj({"group_id": INT, "root_id": INT, "force": {"type": "boolean"}}),
+        _probe,
+        level="jobs",
+    ),
+    Tool(
+        "check_links",
+        "Comprueba todos los enlaces creados por nas-sort (puede despertar discos)."
+        " Devuelve job_id.",
+        _obj({}),
+        _check_links,
+        level="jobs",
+    ),
+    Tool(
+        "accept_proposal",
+        "Acepta una propuesta. En las de identificación, `choice` es el índice del candidato. El"
+        " cambio queda con autor ai.",
+        _obj({"proposal_id": INT, "choice": INT, "ordering": STR}, ("proposal_id",)),
+        _accept,
+        level="jobs",
+    ),
+    Tool(
+        "reject_proposal",
+        "Rechaza una propuesta.",
+        _obj({"proposal_id": INT}, ("proposal_id",)),
+        _reject,
+        level="jobs",
+    ),
+    Tool(
+        "cancel_job",
+        "Pide parar un trabajo en cola o en marcha (para en el siguiente punto seguro).",
+        _obj({"job_id": INT}, ("job_id",)),
+        _cancel,
+        level="jobs",
+    ),
+    # ---------------------------------------------------------------- aplicar
+    Tool(
+        "apply_plan",
+        "Aplica un plan en el destino: crea carpetas, symlinks a los originales y copias de"
+        " subtítulos y NFO, a través del FS Guard. Nunca toca los originales. Requiere que"
+        " preflight_plan esté ok y confirm = ops. Devuelve job_id.",
+        _obj({"plan_id": INT, "confirm": INT}, ("plan_id", "confirm")),
+        _apply,
+        level="apply",
+    ),
+    Tool(
+        "undo_run",
+        "Deshace una ejecución (entera o una carpeta con `prefix`): quita solo lo que sigue siendo"
+        " de nas-sort. Requiere confirm = remove de undo_preview. Devuelve job_id.",
+        _obj({"run_id": INT, "prefix": STR, "confirm": INT}, ("run_id", "confirm")),
+        _undo,
+        level="apply",
+    ),
+    Tool(
+        "repair_links",
+        "Repara enlaces rotos hacia su nuevo original (de get_link_health). Cada elemento:"
+        " {run_id, seq, path?}; sin path se usa el candidato encontrado. Devuelve job_id.",
+        _obj(
+            {
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {"run_id": INT, "seq": INT, "path": STR},
+                        "required": ["run_id", "seq"],
+                    },
+                }
+            },
+            ("items",),
+        ),
+        _repair,
+        level="apply",
     ),
 )
 

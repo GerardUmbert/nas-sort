@@ -308,6 +308,26 @@ LIBRARY: list[Step] = [
             probed_at TEXT NOT NULL
         )""",
     ],
+    # 8: un agente por MCP puede decidir propuestas (add-mcp-actions, D-046)
+    [
+        """CREATE TABLE proposals_new (
+            id INTEGER PRIMARY KEY,
+            kind TEXT NOT NULL,
+            target TEXT NOT NULL,
+            payload_json TEXT NOT NULL,
+            author TEXT NOT NULL CHECK (author IN ('ai', 'auto')),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'accepted', 'rejected')),
+            created_at TEXT NOT NULL,
+            decided_at TEXT,
+            decided_by TEXT CHECK (decided_by IS NULL OR decided_by IN ('user', 'ai'))
+        )""",
+        "INSERT INTO proposals_new SELECT * FROM proposals",
+        "DROP TABLE proposals",
+        "ALTER TABLE proposals_new RENAME TO proposals",
+        "CREATE INDEX proposals_status ON proposals(status, id)",
+        "CREATE INDEX proposals_target ON proposals(kind, target, status)",
+    ],
 ]
 
 JOURNAL: list[Step] = [

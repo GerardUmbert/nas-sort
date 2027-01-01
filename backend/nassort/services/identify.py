@@ -410,7 +410,8 @@ class IdentifyService:
                 if old and tuple(old) != (r[1], r[2], r[3]):
                     # Otra serie u otro orden: sus mapeos automáticos ya no valen.
                     c.execute(
-                        "DELETE FROM mappings WHERE group_id = ? AND author != 'user'", (r[0],)
+                        "DELETE FROM mappings WHERE group_id = ? AND author NOT IN ('user', 'ai')",
+                        (r[0],),
                     )
                 c.execute(
                     "INSERT INTO identifications(group_id, provider, provider_id, ordering,"
@@ -560,7 +561,10 @@ class IdentifyService:
 
     def clear(self, group_id: int) -> None:
         def write(c) -> None:
-            c.execute("DELETE FROM mappings WHERE group_id = ? AND author != 'user'", (group_id,))
+            c.execute(
+                "DELETE FROM mappings WHERE group_id = ? AND author NOT IN ('user', 'ai')",
+                (group_id,),
+            )
             c.execute("DELETE FROM identifications WHERE group_id = ?", (group_id,))
 
         self.db.library.writer.run(write)
@@ -672,7 +676,7 @@ class IdentifyService:
                     " WHERE gf.group_id = ? AND gf.role = 'video' AND f.gone = 0",
                     (gid,),
                 ):
-                    if r["m_author"] == "user":
+                    if r["m_author"] in ("user", "ai"):  # decisiones manuales (D-046)
                         manual.add(r["id"])
                         continue
                     files.setdefault(gid, []).append(
@@ -693,7 +697,9 @@ class IdentifyService:
 
         def write(c) -> None:
             c.execute(
-                f"DELETE FROM mappings WHERE author != 'user' AND group_id IN ({marks})", gids
+                "DELETE FROM mappings WHERE author NOT IN ('user', 'ai')"
+                f" AND group_id IN ({marks})",
+                gids,
             )
 
         self.db.library.writer.run(write)
@@ -707,7 +713,7 @@ class IdentifyService:
                     " season=excluded.season, episode=excluded.episode,"
                     " episode_end=excluded.episode_end, method=excluded.method,"
                     " confidence=excluded.confidence, author='auto'"
-                    " WHERE mappings.author != 'user'",
+                    " WHERE mappings.author NOT IN ('user', 'ai')",
                     chunk,
                 )
             )

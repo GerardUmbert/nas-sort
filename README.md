@@ -129,11 +129,18 @@ analiza su vídeo.
 
 ### Servidor MCP (para una IA)
 
-Un asistente de IA compatible con MCP puede leer lo que ha detectado nas-sort y proponer cambios:
-identificar una serie, asignar un vídeo a un episodio, renombrar, unir o separar grupos, o generar
-un plan borrador. **No puede aplicar nada**: no hay herramientas para aplicar, deshacer, reparar,
-escanear ni cambiar ajustes. Sus propuestas aparecen en *Propuestas* con el motivo, y solo cambian
-algo cuando las aceptas.
+Un agente de IA compatible con MCP puede manejar nas-sort por ti, con los permisos que le des en
+*Ajustes*:
+
+| Permiso | Qué puede hacer el agente |
+| --- | --- |
+| Solo el token | Leer todo, proponer (identificar, asignar episodios, renombrar, unir o separar grupos) y generar planes sin aplicarlos. |
+| + *Permitir al agente lanzar análisis y decidir propuestas* | Escanear, agrupar, identificar, analizar la calidad, comprobar enlaces, aceptar o rechazar propuestas y cancelar trabajos. Solo lee los originales. |
+| + *Permitir al agente aplicar, deshacer y reparar* | Aplicar planes, deshacer ejecuciones y reparar enlaces en el destino. Necesita el modo escritura, pasa por el mismo preflight y tiene que confirmar el número de operaciones, igual que tú en la interfaz. |
+
+El agente nunca puede cambiar ajustes, el modo ni el token. Todo lo que hace queda con autor
+`ai`, y en *Ejecuciones* ves y puedes deshacer lo que haya aplicado. Si cambias un permiso,
+reconecta el cliente para que vea la lista nueva de herramientas.
 
 1. En *Ajustes*, pon un token MCP largo y aleatorio (por ejemplo, el resultado de
    `openssl rand -hex 32`). Mientras esté vacío, el MCP está apagado.

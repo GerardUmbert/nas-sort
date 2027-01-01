@@ -25,9 +25,15 @@ symlinks a los originales y subtítulos/NFO como ficheros pequeños.
 3. Ningún código fuera de `backend/nassort/fsguard/` puede escribir, borrar, renombrar ni enlazar
    ficheros fuera de `/config`. Si una tarea parece necesitarlo, se amplía el FS Guard con su spec.
 4. El FS Guard no tiene ni tendrá `rename`, `move` ni borrado genérico sin una decisión nueva.
-5. El servidor MCP (D-021, D-045) solo lee y crea propuestas. Nunca aplica ni deshace planes ni
-   escribe en disco. `nassort/mcp/` solo importa servicios (lo comprueba el test de capas), y
-   cualquier herramienta nueva es de lectura o de propuesta.
+5. El servidor MCP (D-046) va por niveles:
+   - Sin permisos extra solo lee y propone.
+   - Los trabajos y las decisiones sobre propuestas necesitan `mcp_allow_jobs`.
+   - Aplicar, deshacer y reparar necesitan `mcp_allow_apply`, con el mismo preflight y la misma
+     confirmación que la interfaz.
+   - Ninguna herramienta cambia ajustes, el modo ni el token, y todo lo que hace el agente lleva
+     autor `ai`.
+   - `nassort/mcp/` solo importa servicios (lo comprueba el test de capas). Cada herramienta nueva
+     se asigna a un nivel.
 6. Nunca registrar, exportar ni devolver claves de API.
 
 ## Base de datos (evitar bloqueos)
