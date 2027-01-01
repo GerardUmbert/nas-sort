@@ -131,7 +131,7 @@ _VIRTUAL_FS = {
     "securityfs", "debugfs", "tracefs", "pstore", "bpf", "fusectl", "configfs", "hugetlbfs",
     "autofs", "nsfs", "binfmt_misc", "shm", "ramfs", "efivarfs", "rpc_pipefs", "selinuxfs",
 }  # fmt: skip
-_SYSTEM_DIRS = ("/proc", "/sys", "/dev", "/etc", "/run", "/tmp", "/usr", "/var", "/bin", "/sbin",
+_SYSTEM_DIRS = ("/proc", "/sys", "/dev", "/etc", "/run", "/usr", "/var", "/bin", "/sbin",
                 "/lib", "/lib64", "/opt", "/app", "/root", "/boot")  # fmt: skip
 _OCTAL_ESCAPE = re.compile(r"\\([0-7]{3})")
 
