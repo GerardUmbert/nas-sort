@@ -24,6 +24,7 @@ Para editar la documentación con recarga automática:
 
 Se publica sola al empujar un tag `v*.*.*` (job `pages` de `.github/workflows/release.yml`),
 nunca con commits. La primera vez hay que activar *Settings → Pages → Source: GitHub Actions*.
+Mientras el repo sea privado, el job se salta: el plan gratuito no admite Pages en privados.
 
 ## Al cambiar algo
 

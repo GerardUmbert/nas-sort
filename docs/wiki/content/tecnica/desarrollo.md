@@ -100,7 +100,7 @@ ramas, pull requests ni horarios**. El único disparador es empujar un tag, y to
 
 | Tag | Qué hace |
 | --- | --- |
-| `v1.2.3` | Tests, imagen `:1.2.3` y `:latest`, GitHub Release con las notas de `CHANGELOG.md` y publicación de esta web en GitHub Pages |
+| `v1.2.3` | Tests, imagen `:1.2.3` y `:latest`, GitHub Release con las notas de `CHANGELOG.md` y publicación de esta web en GitHub Pages (solo si el repositorio es público) |
 | `dev-v1.2.3` | Tests e imagen `:dev`; ni release ni web |
 
 Pasos de una versión:

@@ -179,10 +179,11 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file release-notes.md
 
   # Web (docs/site) y documentación (docs/wiki, MkDocs) en GitHub Pages. Solo con tags v*.*.*.
+  # Se salta mientras el repo sea privado: el plan gratuito no admite Pages en privados.
   # Requisito, una sola vez: Settings → Pages → Source: GitHub Actions.
   pages:
     needs: checks
-    if: startsWith(github.ref_name, 'v')
+    if: startsWith(github.ref_name, 'v') && !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

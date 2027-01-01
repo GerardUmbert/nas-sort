@@ -30,5 +30,6 @@ publicarse sin un workflow aparte.
 
 - La web solo se actualiza al publicar una versión. Los cambios de documentación entre versiones
   se ven en el repositorio, no en la web.
-- Si Pages no está activado, el job `pages` falla, pero la imagen y la release ya se han publicado
-  en el otro job.
+- Mientras el repositorio sea privado, el job `pages` se salta: el plan gratuito no admite Pages
+  en privados. Si es público pero Pages no está activado, el job falla; la imagen y la release ya
+  se han publicado en el otro job.
