@@ -70,7 +70,7 @@ cumplir todas:
 | --- | --- |
 | Resolución | La mayoría de los vídeos de la variante son SD (menos de 720 líneas), HD (720–1080) o 4K (1440 o más). Se usa la medida de [calidad](calidad.md) o, si no se ha analizado, la etiqueta del nombre (`1080p`, `[SD]`). Sin resolución conocida, no encaja |
 | Anime | El proveedor la da como animación japonesa: en TMDB, género *Animation* e idioma original japonés; en TheTVDB, género *Anime* |
-| Origen | La obra está en esa raíz de originales |
+| Origen | La obra está en una de las raíces de originales que marques (puedes marcar varias; sin ninguna, da igual) |
 | Etiqueta de variante | La variante lleva esa palabra (`ca`, `latino`, `remastered`) |
 
 - Gana la **primera** regla que encaja. Ordénalas con las flechas: las más concretas, arriba.

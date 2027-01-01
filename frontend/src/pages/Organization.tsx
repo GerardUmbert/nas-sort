@@ -28,7 +28,12 @@ type PreviewRow = {
   folder: string;
   media_type: MediaType;
   groups: number;
-  sample: { group_id: number; label: string; variant: string; resolution: Resolution | null }[];
+  sample: {
+    group_id: number;
+    label: string;
+    variant: string;
+    resolution: Resolution | null;
+  }[];
 };
 
 type Preview = {
@@ -38,21 +43,49 @@ type Preview = {
   warnings: string[];
 };
 
-const TYPE: Record<MediaType, string> = { series: "Series", movie: "Películas" };
+const TYPE: Record<MediaType, string> = {
+  series: "Series",
+  movie: "Películas",
+};
 
 const PRESETS: { label: string; rules: LibraryRule[] }[] = [
   {
-    label: "Películas 4K aparte",
+    label: "Movies 4K aparte",
     rules: [rule("Movies 4K", "movie", { resolution: "4k" })],
   },
   {
     label: "Anime aparte",
-    rules: [rule("Anime", "series", { anime: true }), rule("Anime Movies", "movie", { anime: true })],
+    rules: [
+      rule("Anime", "series", { anime: true }),
+      rule("Anime Movies", "movie", { anime: true }),
+    ],
   },
 ];
 
-function rule(folder: string, media_type: MediaType, extra: Partial<LibraryRule> = {}): LibraryRule {
-  return { folder, media_type, sources: [], resolution: null, anime: null, variant_tag: null, ...extra };
+// Una regla ya está en la lista si hay otra con la misma carpeta, tipo y condiciones.
+function same(a: LibraryRule, b: LibraryRule): boolean {
+  return (
+    a.folder.trim().toLowerCase() === b.folder.trim().toLowerCase() &&
+    a.media_type === b.media_type &&
+    a.resolution === b.resolution &&
+    a.anime === b.anime
+  );
+}
+
+function rule(
+  folder: string,
+  media_type: MediaType,
+  extra: Partial<LibraryRule> = {},
+): LibraryRule {
+  return {
+    folder,
+    media_type,
+    sources: [],
+    resolution: null,
+    anime: null,
+    variant_tag: null,
+    ...extra,
+  };
 }
 
 export function OrganizationSettings() {
@@ -97,7 +130,10 @@ export function OrganizationSettings() {
 
   const save = async () => {
     try {
-      const next = await api.put<Libraries>("/api/libraries", { rules, rating_country: country });
+      const next = await api.put<Libraries>("/api/libraries", {
+        rules,
+        rating_country: country,
+      });
       saved.setData(next);
       setMsg("Guardado. Los planes nuevos usarán estas bibliotecas.");
     } catch (e) {
@@ -117,19 +153,32 @@ export function OrganizationSettings() {
     <section>
       <h2>Organización</h2>
       <p className="muted">
-        Todo va en la raíz de destino. Cada regla manda una parte de las obras a una carpeta; gana la
-        primera que encaja, y lo que no encaja con ninguna va a <code>Series</code> o{" "}
-        <code>Movies</code>. En Jellyfin, crea una biblioteca por carpeta, del mismo tipo. Cambiar las
-        reglas no mueve nada de lo ya aplicado: se nota en el próximo plan.
+        Todo va en la raíz de destino. Cada regla manda una parte de las obras a
+        una carpeta; gana la primera que encaja, y lo que no encaja con ninguna
+        va a <code>Series</code> o <code>Movies</code>. En Jellyfin, crea una
+        biblioteca por carpeta, del mismo tipo. Cambiar las reglas no mueve nada
+        de lo ya aplicado: se nota en el próximo plan.
       </p>
 
       <div className="row">
-        {PRESETS.map((p) => (
-          <button key={p.label} type="button" onClick={() => setRules([...rules, ...p.rules])}>
-            + {p.label}
-          </button>
-        ))}
-        <button type="button" onClick={() => setRules([...rules, rule("", "series")])}>
+        {PRESETS.map((p) => ({
+          ...p,
+          missing: p.rules.filter((r) => !rules.some((x) => same(x, r))),
+        }))
+          .filter((p) => p.missing.length > 0) // lo que ya está en la lista no se ofrece otra vez
+          .map((p) => (
+            <button
+              key={p.label}
+              type="button"
+              onClick={() => setRules([...rules, ...p.missing])}
+            >
+              + {p.label}
+            </button>
+          ))}
+        <button
+          type="button"
+          onClick={() => setRules([...rules, rule("", "series")])}
+        >
           + Regla vacía
         </button>
       </div>
@@ -162,7 +211,9 @@ export function OrganizationSettings() {
                 <td>
                   <select
                     value={r.media_type}
-                    onChange={(e) => update(i, { media_type: e.target.value as MediaType })}
+                    onChange={(e) =>
+                      update(i, { media_type: e.target.value as MediaType })
+                    }
                   >
                     <option value="series">Series</option>
                     <option value="movie">Películas</option>
@@ -172,7 +223,10 @@ export function OrganizationSettings() {
                   <select
                     value={r.resolution ?? ""}
                     onChange={(e) =>
-                      update(i, { resolution: (e.target.value || null) as Resolution | null })
+                      update(i, {
+                        resolution: (e.target.value ||
+                          null) as Resolution | null,
+                      })
                     }
                   >
                     <option value="">cualquiera</option>
@@ -185,7 +239,12 @@ export function OrganizationSettings() {
                   <select
                     value={r.anime === null ? "" : String(r.anime)}
                     onChange={(e) =>
-                      update(i, { anime: e.target.value === "" ? null : e.target.value === "true" })
+                      update(i, {
+                        anime:
+                          e.target.value === ""
+                            ? null
+                            : e.target.value === "true",
+                      })
                     }
                   >
                     <option value="">da igual</option>
@@ -194,33 +253,60 @@ export function OrganizationSettings() {
                   </select>
                 </td>
                 <td>
-                  <select
-                    value={r.sources[0] ?? ""}
-                    onChange={(e) => update(i, { sources: e.target.value ? [Number(e.target.value)] : [] })}
-                  >
-                    <option value="">cualquiera</option>
-                    {sources.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.path}
-                      </option>
-                    ))}
-                  </select>
+                  {sources.length === 0 ? (
+                    <span className="muted">sin orígenes</span>
+                  ) : (
+                    <div className="checks-inline">
+                      {sources.map((s) => (
+                        <label key={s.id} title={s.path}>
+                          <input
+                            type="checkbox"
+                            checked={r.sources.includes(s.id)}
+                            onChange={(e) =>
+                              update(i, {
+                                sources: e.target.checked
+                                  ? [...r.sources, s.id]
+                                  : r.sources.filter((x) => x !== s.id),
+                              })
+                            }
+                          />
+                          {s.path}
+                        </label>
+                      ))}
+                      {r.sources.length === 0 && (
+                        <span className="muted">(cualquiera)</span>
+                      )}
+                    </div>
+                  )}
                 </td>
                 <td>
                   <input
                     value={r.variant_tag ?? ""}
                     placeholder="p. ej. ca"
-                    onChange={(e) => update(i, { variant_tag: e.target.value || null })}
+                    onChange={(e) =>
+                      update(i, { variant_tag: e.target.value || null })
+                    }
                   />
                 </td>
                 <td>
-                  <button type="button" onClick={() => move(i, -1)} title="Subir">
+                  <button
+                    type="button"
+                    onClick={() => move(i, -1)}
+                    title="Subir"
+                  >
                     ↑
                   </button>
-                  <button type="button" onClick={() => move(i, 1)} title="Bajar">
+                  <button
+                    type="button"
+                    onClick={() => move(i, 1)}
+                    title="Bajar"
+                  >
                     ↓
                   </button>
-                  <button type="button" onClick={() => setRules(rules.filter((_, n) => n !== i))}>
+                  <button
+                    type="button"
+                    onClick={() => setRules(rules.filter((_, n) => n !== i))}
+                  >
                     Quitar
                   </button>
                 </td>
@@ -232,17 +318,26 @@ export function OrganizationSettings() {
 
       <label className="form">
         <span>
-          País de la calificación por edades del NFO (si no tiene, se usa la de EE. UU.; sin ninguna,
-          no se escribe). El control parental lo hace Jellyfin en cada usuario.
+          País de la calificación por edades del NFO (si no tiene, se usa la de
+          EE. UU.; sin ninguna, no se escribe). El control parental lo hace
+          Jellyfin en cada usuario.
         </span>
-        <input value={country} maxLength={2} onChange={(e) => setCountry(e.target.value.toUpperCase())} />
+        <input
+          value={country}
+          maxLength={2}
+          onChange={(e) => setCountry(e.target.value.toUpperCase())}
+        />
       </label>
 
       <div className="row">
         <button type="button" onClick={save}>
           Guardar organización
         </button>
-        <button type="button" onClick={classify} title="Necesario para las reglas de anime y para la calificación">
+        <button
+          type="button"
+          onClick={classify}
+          title="Necesario para las reglas de anime y para la calificación"
+        >
           Descargar géneros y calificaciones de lo ya identificado
         </button>
       </div>
@@ -276,14 +371,18 @@ export function OrganizationSettings() {
                 <tr key={`${row.rule ?? row.media_type}-${row.folder}`}>
                   <td>
                     <code>{row.folder}/</code>
-                    {row.rule === null && <span className="muted"> (final)</span>}
+                    {row.rule === null && (
+                      <span className="muted"> (final)</span>
+                    )}
                   </td>
                   <td>{TYPE[row.media_type]}</td>
                   <td>{formatCount(row.groups)}</td>
                   <td className="muted">
                     {row.sample
                       .slice(0, 5)
-                      .map((s) => (s.variant ? `${s.label} [${s.variant}]` : s.label))
+                      .map((s) =>
+                        s.variant ? `${s.label} [${s.variant}]` : s.label,
+                      )
                       .join(" · ")}
                   </td>
                 </tr>
