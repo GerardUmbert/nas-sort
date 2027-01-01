@@ -3,6 +3,18 @@
 Las versiones siguen [SemVer](https://semver.org/lang/es/). Cada tag `vX.Y.Z` publica su sección
 como notas de la GitHub Release.
 
+## [0.3.0]
+
+- Comprobación de enlaces programada: se enciende en *Salud de enlaces* y se elige cuándo con una
+  expresión cron de 5 campos (atajos para cada día, cada domingo o cada mes, y vista previa de las
+  próximas horas). Apagada por defecto, porque despierta los discos. Solo comprueba, no repara.
+- Aviso en la cabecera mientras la última comprobación tenga enlaces rotos o desaparecidos.
+- API `GET/PUT /api/links/schedule` y `GET /api/links/schedule/preview`. El agente MCP ve la
+  programación en `get_link_health`, pero no puede cambiarla.
+- La imagen incluye `tzdata`, para que la hora de la programación sea la de `TZ`.
+- Prueba: un original renombrado con otro nombre en el mismo disco se encuentra por inodo, y su
+  enlace conserva el nombre.
+
 ## [0.2.0]
 
 - Aplicar un plan desde la interfaz. Antes se hace un preflight con enlace de prueba, y hay que

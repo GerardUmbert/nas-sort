@@ -109,7 +109,10 @@
     <div>
       <p>Si un original se mueve o se renombra fuera de nas-sort, su symlink se rompe (el original no sufre nada).
       Esta sección los encuentra, propone el fichero nuevo a partir del último escaneo (mismo inode, o mismo
-      tamaño y nombre) y los repara con una ejecución más, que también se puede deshacer.</p>
+      tamaño y nombre) y los repara con una ejecución más, que también se puede deshacer. Por inode lo encuentra
+      aunque el nombre haya cambiado del todo, y el enlace conserva su nombre, así que Jellyfin no ve nada nuevo.</p>
+      <p>Si quieres, la comprobación se lanza sola a la hora que elijas, con una expresión cron (apagada por defecto,
+      porque despierta los discos). Solo comprueba: si encuentra enlaces rotos, avisa en la cabecera.</p>
     </div>
   </div>
 

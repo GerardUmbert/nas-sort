@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from nassort.db import Database
+from nassort.services.cron import CronError, cron_text
 from nassort.services.errors import InvalidInputError
 
 
@@ -47,6 +48,9 @@ SETTINGS: dict[str, Setting] = {
     "mcp_allow_apply": Setting(False, flag),
     "mcp_allow_reorganize": Setting(False, flag),  # D-047: mover los originales
     "apply_pause_ms": Setting(0, int, minimum=0, maximum=5000),
+    # D-051: comprobación de enlaces programada. Apagada por defecto: despierta los discos.
+    "link_check_auto": Setting(False, flag),
+    "link_check_cron": Setting("0 4 * * 0", cron_text),
 }
 
 
@@ -90,6 +94,8 @@ class SettingsService:
                 raise InvalidInputError(f"Ajuste desconocido: {key}")
             try:
                 typed = spec.kind(value)
+            except CronError as e:
+                raise InvalidInputError(f"Valor no válido para {key}: {e}") from e
             except (TypeError, ValueError) as e:
                 raise InvalidInputError(f"Valor no válido para {key}") from e
             if spec.minimum is not None and typed < spec.minimum:

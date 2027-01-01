@@ -51,6 +51,8 @@ cosa que `1`, no arranca (cada base de datos tiene un único escritor).
 | Permitir al agente aplicar, deshacer y reparar | No | Ver [MCP](mcp.md) |
 | Permitir al agente mover los ficheros originales | No | Ver [MCP](mcp.md) |
 | Pausa entre operaciones al aplicar (ms) | `0` | Frena la aplicación (0–5000) |
+| Comprobar los enlaces automáticamente | No | Ver [comprobación programada](aplicar.md#comprobacion-programada) |
+| Cuándo comprobar los enlaces | `0 4 * * 0` | Cron de 5 campos, hora del contenedor (`TZ`) |
 
 Las claves y los tokens se muestran solo como *configurado* o *sin configurar*: nunca se devuelven
 por la API, ni por el MCP, ni salen en los logs.

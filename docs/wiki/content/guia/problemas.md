@@ -24,6 +24,8 @@ ignora el que sobra, y genera el plan de nuevo.
 
 El original se movió o se renombró fuera de nas-sort. Escanea otra vez, ve a *Salud de enlaces*,
 comprueba y repara con el candidato propuesto. Ver [salud de enlaces](aplicar.md#salud-de-enlaces).
+Para enterarte antes de que Jellyfin quite el episodio, enciende la
+[comprobación programada](aplicar.md#comprobacion-programada).
 
 ## Una serie está mal identificada
 

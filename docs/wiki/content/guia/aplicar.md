@@ -96,11 +96,51 @@ symlink se rompe. El original no sufre nada.
 | Desaparecido | El enlace ya no existe |
 | Reparado | Se reparó en esta comprobación |
 
-Para cada enlace roto se propone un **candidato** del último escaneo: el fichero con el mismo inode
-o, si no, uno con el mismo tamaño y el mismo nombre. Puedes aceptar el candidato o poner otra ruta.
-*Reparar* es una ejecución más (quitar el enlace propio y crear el nuevo) y también se puede
-deshacer.
+Para cada enlace roto se propone un **candidato** del último escaneo. Solo se propone cuando hay
+exactamente uno:
+
+1. El fichero con el mismo inode. Un `rename` o un `mv` dentro del mismo share conserva el inode,
+   así que se encuentra **aunque el nombre cambie del todo** (por ejemplo, de catalán a inglés).
+2. Si no, uno con el mismo tamaño y el mismo nombre. Es el caso de un fichero copiado a otro share
+   o disco, que tiene otro inode.
+
+Si el fichero cambió de disco **y** de nombre, no hay candidato. Se puede indicar la ruta nueva
+desde la API (`POST /api/links/repair` con `path`) o con el agente MCP (`repair_links`).
+
+*Reparar* vuelve a apuntar **el mismo enlace**, y su nombre no cambia, porque sale de los metadatos
+y no del nombre del original. Jellyfin sigue viendo la misma ruta. Es una ejecución más (quitar el
+enlace propio y crear el nuevo) y también se puede deshacer. Nada repara solo.
 
 !!! note
     Comprobar los enlaces consulta cada original y puede despertar discos. Escanea antes para que
     haya candidatos.
+
+### Comprobación programada
+
+Por defecto solo se comprueba cuando pulsas *Comprobar*. En el panel *Comprobación programada*
+de la misma página puedes encenderla y elegir cuándo:
+
+- **Comprobar automáticamente**: apagada por defecto, porque despierta los discos del array a la
+  hora elegida.
+- **Cuándo**: una expresión cron de 5 campos, `minuto hora día-del-mes mes día-de-la-semana`, en
+  la hora del contenedor (la variable `TZ`, que Unraid pone sola). Debajo se ven las próximas cinco
+  horas antes de guardar. Hay atajos para cada día, cada domingo o cada mes a las 4:00.
+
+| Expresión | Cuándo |
+| --- | --- |
+| `0 4 * * 0` | Domingos a las 4:00 (por defecto) |
+| `0 4 * * *` | Cada día a las 4:00 |
+| `30 3 * * 1-5` | De lunes a viernes a las 3:30 |
+| `0 4 1 * *` | El día 1 de cada mes a las 4:00 |
+| `0 */6 * * *` | Cada 6 horas |
+| `@daily`, `@weekly`, `@monthly` | A las 0:00 cada día, cada domingo o cada día 1 |
+
+Cómo se comporta:
+
+- **Solo comprueba**: no repara nada. Si encuentra enlaces rotos o desaparecidos, sale un aviso en
+  la cabecera hasta que los repares y vuelvas a comprobar.
+- La comprobación queda en la lista de trabajos con autor `auto`, y el panel muestra la última.
+- Si a esa hora ya hay una comprobación en marcha, esa hora se salta y el panel lo indica.
+- Si el contenedor estaba apagado a la hora prevista, esa comprobación no se recupera: se espera a
+  la siguiente. Encender la programación o cambiar la expresión cuenta desde ese momento.
+- El agente MCP ve la programación en `get_link_health`, pero no puede cambiarla.

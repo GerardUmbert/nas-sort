@@ -200,7 +200,7 @@ def _run_ops(s: Services, a: dict[str, Any]) -> Any:
 
 def _link_health(s: Services, a: dict[str, Any]) -> Any:
     page = s.links.list(state=_str(a, "state", 20), limit=_int(a, "limit", 200, 1, 2000) or 200)
-    return {**page, **s.links.summary()}
+    return {**page, **s.links.summary(), "schedule": s.schedule.status()}
 
 
 def _job(s: Services, a: dict[str, Any]) -> Any:
@@ -515,7 +515,9 @@ TOOLS: tuple[Tool, ...] = (
     ),
     Tool(
         "get_link_health",
-        "Resultado de la última comprobación de enlaces.",
+        "Resultado de la última comprobación de enlaces y su programación (schedule: si está"
+        " encendida, la expresión cron y la próxima hora). La programación solo la cambia el"
+        " usuario.",
         _obj({"state": {"enum": ["ok", "broken", "changed", "missing", "repaired"]}, "limit": INT}),
         _link_health,
     ),

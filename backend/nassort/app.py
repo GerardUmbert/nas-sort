@@ -61,9 +61,11 @@ def create_app(settings: Settings | None = None, *, transport_factory=None) -> F
         app.state.services = services
         app.state.status = services.status
         log.info("nas-sort %s en modo %s", __version__, settings.mode.value)
+        await asyncio.to_thread(services.schedule.start)
         try:
             yield
         finally:
+            await asyncio.to_thread(services.schedule.stop)
             await asyncio.to_thread(jobs.shutdown)
             services.identify.close()
             await asyncio.to_thread(db.close)

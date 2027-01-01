@@ -127,7 +127,8 @@ analiza su vídeo.
    no repite nada.
 5. *Salud de enlaces* detecta los enlaces rotos cuando un original se mueve o se renombra fuera de
    nas-sort, y propone el fichero nuevo a partir del último escaneo. Comprobar puede despertar los
-   discos. Reparar es una ejecución más, y también se puede deshacer.
+   discos. Reparar es una ejecución más, y también se puede deshacer. Si quieres, la comprobación
+   se lanza sola a la hora que elijas (expresión cron, apagada por defecto) y avisa en la cabecera.
 
 ### Reorganizar los originales
 

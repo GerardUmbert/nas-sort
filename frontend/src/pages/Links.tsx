@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, formatCount, qs } from "../api";
 import { useApi, waitForJob } from "../hooks";
 import { errorText } from "./Runs";
@@ -38,6 +38,129 @@ const HELP: Record<State, string> = {
   missing: "El enlace ya no existe.",
   repaired: "Reparado en esta sesión de comprobación.",
 };
+
+type Schedule = {
+  enabled: boolean;
+  cron: string;
+  timezone: string | null;
+  next_run: string | null;
+  last_skipped: string | null;
+  last_auto: {
+    id: number;
+    status: string;
+    started_at: string | null;
+    finished_at: string | null;
+    message: string | null;
+    error: string | null;
+  } | null;
+};
+
+const PRESETS: [string, string][] = [
+  ["Cada día a las 4:00", "0 4 * * *"],
+  ["Cada domingo a las 4:00", "0 4 * * 0"],
+  ["El día 1 de cada mes a las 4:00", "0 4 1 * *"],
+];
+
+const when = (t: string | null | undefined) => (t ? t.slice(0, 16).replace("T", " ") : "—");
+
+function ScheduleBox() {
+  const sched = useApi<Schedule>("/api/links/schedule");
+  const [cron, setCron] = useState<string | null>(null);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [preview, setPreview] = useState<{ upcoming: string[] } | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const expr = cron ?? sched.data?.cron ?? "";
+  const on = enabled ?? sched.data?.enabled ?? false;
+  const dirty = (cron !== null && cron !== sched.data?.cron) || (enabled !== null && enabled !== sched.data?.enabled);
+
+  useEffect(() => {
+    if (!expr.trim()) return;
+    const t = setTimeout(() => {
+      api
+        .get<{ upcoming: string[] }>(`/api/links/schedule/preview${qs({ cron: expr })}`)
+        .then((p) => {
+          setPreview(p);
+          setPreviewError(null);
+        })
+        .catch((e) => {
+          setPreview(null);
+          setPreviewError(errorText(e));
+        });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [expr]);
+
+  const save = async () => {
+    try {
+      const next = await api.put<Schedule>("/api/links/schedule", { enabled: on, cron: expr });
+      sched.setData(next);
+      setCron(null);
+      setEnabled(null);
+      setMsg("Guardado");
+    } catch (e) {
+      setMsg(errorText(e));
+    }
+  };
+
+  const s = sched.data;
+  return (
+    <details className="card" open={s?.enabled}>
+      <summary>
+        <strong>Comprobación programada</strong>{" "}
+        <span className="muted">
+          {s ? (s.enabled ? `encendida · próxima: ${when(s.next_run)}` : "apagada") : "…"}
+        </span>
+      </summary>
+      <p className="muted">
+        nas-sort comprueba los enlaces solo, a la hora que elijas, y avisa en la cabecera si encuentra alguno roto.
+        No repara nada por su cuenta. Apágala si no quieres que despierte los discos del array. Si el contenedor está
+        apagado a esa hora, esa comprobación se salta.
+      </p>
+      <div className="form">
+        <label>
+          <span>Comprobar automáticamente</span>
+          <input type="checkbox" checked={on} onChange={(e) => setEnabled(e.target.checked)} />
+        </label>
+        <label>
+          <span>
+            Cuándo (cron: minuto hora día-del-mes mes día-de-la-semana
+            {s?.timezone ? `, hora del contenedor: ${s.timezone}` : ""})
+          </span>
+          <input value={expr} spellCheck={false} onChange={(e) => setCron(e.target.value)} />
+        </label>
+        <div className="row">
+          {PRESETS.map(([label, value]) => (
+            <button key={value} type="button" className="link" onClick={() => setCron(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {previewError ? (
+          <p className="error">{previewError}</p>
+        ) : (
+          preview && <p className="muted">Próximas: {preview.upcoming.map(when).join(" · ")}</p>
+        )}
+        <div className="row">
+          <button type="button" disabled={!dirty || !!previewError} onClick={() => void save()}>
+            Guardar
+          </button>
+          {msg && <span>{msg}</span>}
+        </div>
+      </div>
+      {s?.last_auto && (
+        <p className="muted">
+          Última automática: {when(s.last_auto.started_at)} · {s.last_auto.status}
+          {s.last_auto.message ? ` · ${s.last_auto.message}` : ""}
+          {s.last_auto.error ? ` · ${s.last_auto.error}` : ""}
+        </p>
+      )}
+      {s?.last_skipped && (
+        <p className="muted">Saltada a las {when(s.last_skipped)}: ya había una comprobación en marcha.</p>
+      )}
+    </details>
+  );
+}
 
 export function LinksPage() {
   const [state, setState] = useState<State>("broken");
@@ -85,6 +208,7 @@ export function LinksPage() {
         Comprobar mira cada original, así que puede despertar los discos del array. Reescanea antes los orígenes
         para que los candidatos estén al día.
       </p>
+      <ScheduleBox />
       <div className="row">
         <button type="button" disabled={busy} onClick={() => void check()}>
           Comprobar enlaces

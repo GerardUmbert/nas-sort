@@ -77,6 +77,9 @@ en `/openapi.json` y una consola interactiva en `/docs`.
 | `POST /api/links/check` | Comprobar enlaces → trabajo |
 | `GET /api/links` | Resultado de la última comprobación |
 | `POST /api/links/repair` | Reparar `{"items": [{run_id, seq, path?}]}` → trabajo |
+| `GET /api/links/schedule` | Programación: `enabled`, `cron`, `timezone`, `next_run`, `last_auto`, `last_skipped` |
+| `PUT /api/links/schedule` | Cambiar `{"enabled"?, "cron"?}`. Una expresión no válida → 422 con el campo que falla |
+| `GET /api/links/schedule/preview?cron=` | Próximas cinco horas de una expresión, sin guardarla |
 
 ## Reorganizar originales
 

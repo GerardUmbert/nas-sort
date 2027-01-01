@@ -175,6 +175,21 @@ class JobManager:
             self._finish(job_id, JobStatus.CANCELLED, None)
         return True
 
+    def is_active(self, kind: str) -> bool:
+        """¿Hay un trabajo de ese tipo en cola o en marcha?"""
+        with self._lock:
+            return any(p.kind.name == kind for p in self._active.values())
+
+    def latest(self, kind: str, author: str | None = None) -> dict[str, Any] | None:
+        row = self.db.library.readers.read(
+            lambda c: c.execute(
+                "SELECT * FROM jobs WHERE kind = ? AND (? IS NULL OR author = ?)"
+                " ORDER BY id DESC LIMIT 1",
+                (kind, author, author),
+            ).fetchone()
+        )
+        return dict(row) if row else None
+
     def get(self, job_id: int) -> dict[str, Any] | None:
         row = self.db.library.readers.read(
             lambda c: c.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()

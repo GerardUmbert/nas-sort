@@ -71,7 +71,7 @@ test.
 | `list_proposals` | Propuestas y su estado |
 | `list_plans`, `get_plan`, `get_plan_ops` | Planes, su resumen y sus operaciones |
 | `list_runs`, `get_run_ops` | Ejecuciones del journal y sus operaciones |
-| `get_link_health` | Última comprobación de enlaces |
+| `get_link_health` | Última comprobación de enlaces y su programación (`schedule`). Ninguna herramienta cambia la programación |
 | `get_job`, `list_jobs` | Trabajos y su progreso |
 | `preflight_plan` | Comprobaciones previas; da `ops`, la confirmación de `apply_plan` |
 | `undo_preview` | Qué quitaría deshacer; da `remove`, la confirmación de `undo_run` |

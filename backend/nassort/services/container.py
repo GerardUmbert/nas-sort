@@ -22,6 +22,7 @@ from nassort.services.proposals import ProposalsService
 from nassort.services.reorganize import ReorganizeService
 from nassort.services.roots import RootsService
 from nassort.services.scan import ScanService
+from nassort.services.schedule import ScheduleService
 from nassort.services.settings import SettingsService
 from nassort.services.status import StatusService
 
@@ -45,6 +46,7 @@ class Services:
     links: LinksService
     media: MediaInfoService
     reorganize: ReorganizeService
+    schedule: ScheduleService
     startup_warnings: list[str] = field(default_factory=list)
 
 
@@ -73,6 +75,8 @@ def build_services(
     )
     links = LinksService(db, execution, roots, jobs)
     reorganize = ReorganizeService(db, config, roots, settings, execution, jobs)
+    schedule = ScheduleService(settings, jobs)
+    status.alerts.append(links.alert)
     jobs.register("scan", Category.READ, scans.run_job)
     jobs.register("inventory", Category.READ, inventory.run_job)
     jobs.register("analyze", Category.READ, groups.run_job)
@@ -104,7 +108,7 @@ def build_services(
     groups.after_analyze = identify_later
     svc = Services(
         config, db, jobs, roots, settings, status, scans, inventory, explorer, groups, identify,
-        proposals, plans, execution, links, media, reorganize, warnings,
+        proposals, plans, execution, links, media, reorganize, schedule, warnings,
     )  # fmt: skip
     # Antes de aceptar trabajos: cerrar lo que una caída dejó a medias (D-039).
     rec = execution.recover()

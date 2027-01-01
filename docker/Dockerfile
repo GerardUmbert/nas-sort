@@ -27,9 +27,10 @@ ENV NASSORT_VERSION=${NASSORT_VERSION} \
     PUID=99 \
     PGID=100 \
     UMASK=002
-# ffmpeg solo por ffprobe (análisis de calidad bajo demanda, D-040).
+# ffmpeg solo por ffprobe (análisis de calidad bajo demanda, D-040). tzdata para que la
+# comprobación programada use la hora de TZ, que Unraid pasa a cada contenedor (D-051).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends gosu ffmpeg \
+ && apt-get install -y --no-install-recommends gosu ffmpeg tzdata \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY backend/pyproject.toml backend/

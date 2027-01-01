@@ -57,6 +57,7 @@ Los inventarios reales **nunca** se suben al repositorio.
 | `test_identify.py`, `test_metadata.py` | Identificación, con respuestas HTTP falsas (`tests/fakes.py`) |
 | `test_plan.py`, `test_quality.py` | Planificador, exportaciones, calidad y layout de versiones |
 | `test_execution.py` | Preflight, aplicar, deshacer, recuperación, salud de enlaces, fallos simulados |
+| `test_schedule.py` | Expresiones cron, reloj de la comprobación programada y su API |
 | `test_reorganize.py` | Reorganización de originales |
 | `test_mcp.py` | Protocolo, token, niveles y herramientas |
 | `test_app.py`, `test_jobs.py`, `test_config.py`, `test_roots.py`, … | API, trabajos, configuración, raíces |

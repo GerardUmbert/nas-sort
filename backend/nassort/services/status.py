@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -16,6 +17,8 @@ class StatusService:
     settings: Settings
     roots: RootsService
     extra_warnings: list[str] = field(default_factory=list)
+    # Avisos que se calculan en cada consulta (p. ej. enlaces rotos en la última comprobación).
+    alerts: list[Callable[[], str | None]] = field(default_factory=list)
 
     @property
     def probe(self) -> dict[str, Any]:
@@ -31,6 +34,7 @@ class StatusService:
         loc = config_location_warning(self.settings.config_dir, self.settings.proc_mounts)
         if loc:
             warnings.append(loc)
+        warnings += [w for w in (alert() for alert in self.alerts) if w]
         mounted_sources = [r for r in roots if r["kind"] == "source" and r["origin"] == "mount"]
         writable_sources = [r["path"] for r in mounted_sources if r["writable"]]
         reorganize = self.settings.mode is Mode.REORGANIZE

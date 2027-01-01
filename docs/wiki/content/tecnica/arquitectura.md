@@ -70,6 +70,7 @@ los trabajos. Los principales:
 | `plans` | `plans.py`, `planner.py` | Planes y exportaciones |
 | `execution` | `execution.py` | Preflight, aplicar, deshacer, recuperar |
 | `links` | `links.py` | Salud de enlaces y reparación |
+| `schedule` | `schedule.py`, `cron.py` | Comprobación de enlaces programada |
 | `media` | `mediainfo.py` | `ffprobe` y comparación de variantes |
 | `reorganize` | `reorganize.py` | Reorganización de originales |
 | `settings`, `status` | `settings.py`, `status.py` | Ajustes y estado general |
@@ -95,7 +96,8 @@ Lo que tarda (escanear, analizar, identificar, aplicar…) es un **trabajo** (`j
 | `analyze` | lectura | `identify` al terminar, si hay clave |
 | `identify`, `catalog` | lectura | — |
 | `jellyfin_import`, `jellyfin_sync` | lectura | — |
-| `plan`, `probe`, `link_check` | lectura | — |
+| `plan`, `probe` | lectura | — |
+| `link_check` | lectura | — (también lo lanza la programación, con autor `auto`) |
 | `apply`, `undo`, `repair` | escritura | — |
 | `reorganize`, `reorganize_undo` | escritura | — |
 
@@ -108,3 +110,24 @@ Lo que tarda (escanear, analizar, identificar, aplicar…) es un **trabajo** (`j
 5. Se construyen los servicios y se **recupera** lo que una caída dejó a medias (ver
    [journal](journal.md#recuperacion)), antes de aceptar trabajos.
 6. Se registran las raíces por defecto (`NASSORT_SOURCE`, `NASSORT_DEST`).
+7. Arranca el reloj de la comprobación programada (ver abajo).
+
+## Comprobación programada
+
+`services/schedule.py` (D-051) es un hilo que mira el reloj cada 30 s:
+
+- Lee `link_check_auto` y `link_check_cron` en cada vuelta. Si está apagada no hace nada.
+- Al encenderla o cambiar la expresión, calcula la próxima hora **desde ahora**. Por eso nunca
+  recupera horas pasadas, ni tras un reinicio.
+- Cuando llega la hora, lanza `link_check` con autor `auto`. Si ya hay uno en cola o en marcha
+  (`JobManager.is_active`), esa hora se salta y queda en `last_skipped`.
+- Usa la hora local del proceso. La imagen trae `tzdata` y Unraid pasa `TZ`.
+- Se para al apagar, antes que el gestor de trabajos.
+
+`services/cron.py` interpreta la expresión sin dependencias: 5 campos con `*`, rangos, pasos,
+listas, nombres en inglés y `@hourly`, `@daily`, `@weekly` y `@monthly`. El domingo es 0 o 7. Si
+se restringen a la vez el día del mes y el de la semana, basta con uno de los dos, como en cron.
+Los errores dicen qué campo falla y se muestran tal cual en la interfaz.
+
+El aviso de la cabecera sale de `LinksService.alert`, que `StatusService` consulta en cada
+`GET /api/status`. Existe mientras la última comprobación tenga enlaces `broken` o `missing`.

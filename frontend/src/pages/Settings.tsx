@@ -21,6 +21,8 @@ const LABELS: Record<string, string> = {
   mcp_allow_reorganize:
     "Permitir al agente mover los ficheros originales y deshacerlo (necesita el modo reorganize)",
   apply_pause_ms: "Pausa entre operaciones al aplicar (ms)",
+  link_check_auto: "Comprobar los enlaces automáticamente (despierta los discos; ver Salud de enlaces)",
+  link_check_cron: "Cuándo comprobar los enlaces (cron de 5 campos, hora del contenedor)",
 };
 
 function isSecret(v: unknown): v is Secret {

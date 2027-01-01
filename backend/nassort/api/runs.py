@@ -105,6 +105,28 @@ def list_links(
     return {**page, **links.summary()}
 
 
+class ScheduleIn(BaseModel):
+    enabled: bool | None = None
+    cron: str | None = Field(None, max_length=200)
+
+
+@router.get("/links/schedule")
+def link_schedule(request: Request) -> dict[str, Any]:
+    return _svc(request).schedule.status()
+
+
+@router.put("/links/schedule")
+def set_link_schedule(request: Request, body: ScheduleIn) -> dict[str, Any]:
+    return _svc(request).schedule.update(enabled=body.enabled, cron=body.cron)
+
+
+@router.get("/links/schedule/preview")
+def preview_link_schedule(
+    request: Request, cron: str = Query(..., max_length=200)
+) -> dict[str, Any]:
+    return _svc(request).schedule.preview(cron)
+
+
 @router.post("/links/repair", status_code=202)
 def repair_links(request: Request, body: RepairIn) -> dict[str, Any]:
     try:

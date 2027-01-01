@@ -341,6 +341,7 @@ def test_original_movido_se_detecta_y_se_repara(wsvc, tmp_path):
     _run(wsvc, "link_check", {})
     summary = wsvc.links.summary()["counts"]
     assert summary["broken"] == 1 and summary["ok"] == len(links) - 1
+    assert "1 roto(s)" in " ".join(wsvc.status.status()["warnings"])  # aviso en la cabecera
     broken = wsvc.links.list(state="broken")["items"][0]
     assert os.path.normpath(broken["candidate_path"]) == os.path.normpath(str(moved_to))
 
@@ -354,6 +355,7 @@ def test_original_movido_se_detecta_y_se_repara(wsvc, tmp_path):
     )
     _run(wsvc, "link_check", {})
     assert wsvc.links.summary()["counts"]["broken"] == 0
+    assert not any("roto" in w for w in wsvc.status.status()["warnings"])
 
     # La reparación es una ejecución más y se puede deshacer.
     repair_run = wsvc.execution.list_runs()[0]
@@ -363,6 +365,35 @@ def test_original_movido_se_detecta_y_se_repara(wsvc, tmp_path):
     res = wsvc.execution.undo(repair_run["id"], confirm=1)
     wsvc.jobs.wait(res["job_id"], timeout=60)
     assert not os.path.lexists(link)
+
+
+@pytest.mark.skipif(
+    os.name == "nt", reason="En Windows os.scandir no da el inodo; el contenedor es Linux"
+)
+def test_original_renombrado_con_otro_nombre_se_encuentra_por_inodo(wsvc, tmp_path):
+    plan, root, base, _dest = _ready(wsvc, tmp_path)
+    _job, run = _apply(wsvc, plan)
+    assert run["status"] == "done"
+    links = [o for o in _all_plan_ops(wsvc, plan["id"]) if o["op"] == "symlink"]
+    old = Path(links[2]["payload"]["target"])
+    new = base / "English" / f"Dragon Ball - renamed in English{old.suffix}"
+    new.parent.mkdir()
+    old.rename(new)  # mismo disco: el inodo se conserva, el nombre no se parece en nada
+    scan_tree(base, Ingest(wsvc.db, root["id"], "mount"))
+
+    _run(wsvc, "link_check", {})
+    broken = wsvc.links.list(state="broken")["items"]
+    assert len(broken) == 1
+    assert os.path.normpath(broken[0]["candidate_path"]) == os.path.normpath(str(new))
+    assert "1 roto(s)" in " ".join(wsvc.status.status()["warnings"])
+
+    res = wsvc.links.repair([{"run_id": broken[0]["run_id"], "seq": broken[0]["seq"]}])
+    wsvc.jobs.wait(res["job_id"], timeout=60)
+    link = Path(broken[0]["dst_path"])
+    assert link.name == Path(links[2]["dst_relpath"]).name  # el enlace conserva su nombre
+    assert link.exists()
+    _run(wsvc, "link_check", {})
+    assert not any("roto" in w for w in wsvc.status.status()["warnings"])
 
 
 # ---------------------------------------------------------------- API

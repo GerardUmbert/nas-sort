@@ -173,6 +173,20 @@ class LinksService:
             checked = max(checked or "", r["at"] or "") or None
         return {"counts": counts, "checked_at": checked}
 
+    def alert(self) -> str | None:
+        """Aviso para la cabecera si la última comprobación encontró enlaces rotos o quitados."""
+        s = self.summary()
+        broken, missing = s["counts"]["broken"], s["counts"]["missing"]
+        if not broken and not missing:
+            return None
+        when = (s["checked_at"] or "")[:16].replace("T", " ")
+        parts = [f"{broken} roto(s)"] if broken else []
+        parts += [f"{missing} desaparecido(s)"] if missing else []
+        return (
+            f"La comprobación de enlaces del {when} encontró {' y '.join(parts)}."
+            " Revisa Salud de enlaces."
+        )
+
     def list(
         self, *, state: str | None = None, after: tuple[int, int] = (0, 0), limit: int = 200
     ) -> dict[str, Any]:
