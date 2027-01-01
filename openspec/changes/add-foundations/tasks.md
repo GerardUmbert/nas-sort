@@ -67,7 +67,7 @@
 
 ## 8. Integración
 
-- [ ] 8.1 CI (GitHub Actions): ruff, pytest (incluido `stress` y lints de seguridad), build del frontend y de la imagen; verificar ejecución verde
+- [ ] 8.1 CI/CD (GitHub Actions) solo por tags `v*.*.*`/`dev-v*.*.*`, nunca en commits: ruff, pytest (incluido `stress` y lints de seguridad), build del frontend y de la imagen, prueba del contenedor y publicación en GHCR; verificar ejecución verde
 - [x] 8.2 `openspec validate add-foundations --strict` sin errores
 
 ## Workflow follow-up

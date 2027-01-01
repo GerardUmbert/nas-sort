@@ -1,0 +1,176 @@
+# Único workflow del repo. Solo se lanza al empujar un tag de versión; nunca con commits,
+# ramas ni pull requests (AGENTS.md: los minutos de Actions de un repo privado son limitados).
+#
+#   v1.2.3      → tests + imagen ghcr.io/<owner>/nas-sort:1.2.3 y :latest + GitHub Release
+#   dev-v1.2.3  → tests + imagen ghcr.io/<owner>/nas-sort:dev (no toca :latest ni crea release)
+name: release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+      - "dev-v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Backend (lint, formato y tests, incluye los lints de seguridad)
+        working-directory: backend
+        run: |
+          pip install -e ".[dev]"
+          ruff check .
+          ruff format --check .
+          python -m pytest
+          python -m pytest -m stress
+      - name: Frontend
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: OpenSpec
+        run: |
+          npm install -g @fission-ai/openspec@2
+          openspec validate --all --strict
+
+  image:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write  # GitHub Release
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versión desde el tag
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_NAME" == dev-v* ]]; then
+            echo "is_dev=true" >> "$GITHUB_OUTPUT"
+            echo "version=${GITHUB_REF_NAME#dev-v}-dev" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_dev=false" >> "$GITHUB_OUTPUT"
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Nombre de la imagen en minúsculas
+        id: image
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Construir (sin publicar todavía)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          load: true
+          tags: nas-sort:candidate
+          build-args: NASSORT_VERSION=${{ steps.version.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prueba del contenedor con un árbol sintético en solo lectura
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p /tmp/synth/media/serie /tmp/synth/dest /tmp/synth/config
+          echo x > "/tmp/synth/media/serie/ep 01.mkv"
+          docker run -d --name nassort -p 8737:8737 \
+            -v /tmp/synth/media:/mnt/user/media:ro \
+            -v /tmp/synth/dest:/dest \
+            -v /tmp/synth/config:/config \
+            -e PUID="$(id -u)" -e PGID="$(id -g)" \
+            nas-sort:candidate
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8737/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:8737/api/status | tee status.json
+          curl -fs -o /dev/null http://127.0.0.1:8737/icon.png
+          python3 - <<'EOF'
+          import json, os
+          s = json.load(open("status.json"))
+          src = [r for r in s["roots"] if r["kind"] == "source"][0]
+          assert s["mode"] == "readonly", s
+          assert src["writable"] is False, s
+          assert s["version"] == os.environ["VERSION"], s
+          EOF
+          test "$(ls -A /tmp/synth/media/serie)" = "ep 01.mkv"
+          docker logs nassort
+          docker rm -f nassort
+
+      - name: Entrar en GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          IS_DEV: ${{ steps.version.outputs.is_dev }}
+        run: |
+          if [ "$IS_DEV" = "true" ]; then
+            tags="dev"
+          else
+            tags="$VERSION latest"
+          fi
+          for t in $tags; do
+            docker tag nas-sort:candidate "$IMAGE:$t"
+            docker push "$IMAGE:$t"
+          done
+
+      # Solo para v*.*.*: las notas son las secciones de CHANGELOG.md más nuevas que el
+      # tag v*.*.* anterior (las versiones que solo salieron como `dev` entran en la siguiente).
+      - name: GitHub Release desde el changelog
+        if: steps.version.outputs.is_dev == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "La release $GITHUB_REF_NAME ya existe; no se toca."
+            exit 0
+          fi
+          git fetch --tags --force --quiet
+          prev=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname \
+            | sed -n "/^${GITHUB_REF_NAME//./\.}$/{n;p;q}")
+          prev=${prev#v}
+          awk -v prev="$prev" '
+            function flush() { if (buf != "") { print buf; buf = "" } }
+            index($0, "## [") == 1 {
+              if (prev != "" && index($0, "## [" prev "]") == 1) { flush(); exit }
+              found = 1
+            }
+            !found { next }
+            index($0, "## [") == 1 { flush(); gsub(/\[|\]/, ""); print; next }
+            /^- /                  { flush(); buf = $0; next }
+            /^  [^ ]/ && buf != "" { sub(/^ +/, ""); buf = buf " " $0; next }
+                                   { flush(); print }
+            END { flush() }
+          ' CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "Sin sección en CHANGELOG.md para $VERSION." > release-notes.md
+          fi
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file release-notes.md

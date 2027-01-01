@@ -61,6 +61,23 @@ symlinks a los originales y subtítulos/NFO como ficheros pequeños.
 - Mensajes de commit en español, en imperativo, sin trailers de coautoría.
 - No subir secretos: `.env`, claves, BD de `/config`, inventarios reales.
 
+## CI/CD y versiones (no negociable)
+
+- El repo es privado y los minutos de GitHub Actions son limitados. **Ningún workflow se lanza
+  con commits, ramas, pull requests ni horarios.** El único disparador es un tag empujado:
+  `v*.*.*` (imagen `:X.Y.Z` y `:latest`, y GitHub Release) o `dev-v*.*.*` (imagen `:dev`).
+  Todo está en `.github/workflows/release.yml`. No añadas `on: push: branches`, `pull_request`,
+  `schedule` ni otros workflows.
+- Cada job lleva `timeout-minutes`.
+- La versión sale del tag: `NASSORT_VERSION` se pasa como `--build-arg` y termina en
+  `nassort.__version__`. No se escribe a mano.
+- Antes de un tag `v*.*.*`, añade su sección `## [X.Y.Z]` a `CHANGELOG.md`: de ahí salen las
+  notas de la release.
+- Crear o empujar tags solo cuando lo pida el mantenedor.
+- Tailscale (integración de Unraid) e icono: el puerto del host es el mismo que el del contenedor
+  (8737), y el icono de la plantilla es `http://127.0.0.1:8737/icon.png`, que sirve el propio
+  contenedor. La interfaz no usa hosts ni URLs absolutas.
+
 ## Unraid
 
 - La plantilla se llama `my-<Name>.xml` con `<Name>` idéntico (`my-nas-sort.xml`). En las

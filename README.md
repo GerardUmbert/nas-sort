@@ -29,8 +29,12 @@ analiza su vídeo.
 
 ## Instalación en Unraid
 
-1. **Construye la imagen** hasta que se publique en un registro:
-   `docker build -f docker/Dockerfile -t nas-sort:latest .`
+1. **La imagen** se publica en `ghcr.io/gerardumbert/nas-sort` (ver [Versiones](#versiones)).
+   El repositorio es privado, así que el paquete también lo es al principio. Elige una:
+   - En GitHub → *Packages → nas-sort → Package settings*, cambia la visibilidad del paquete a
+     *Public*. El código sigue privado.
+   - O, en el terminal de Unraid, ejecuta `docker login ghcr.io` con tu usuario y un token con
+     permiso `read:packages`.
 2. **Crea el share de destino** (p. ej. `nas-sort`) con *Primary storage* en el pool (`cache`) y
    *Secondary storage* en *None*, para que el mover nunca lo pase al array.
 3. **Copia la plantilla** [`unraid/my-nas-sort.xml`](unraid/my-nas-sort.xml) con **ese nombre
@@ -51,6 +55,15 @@ analiza su vídeo.
      apuntarán a una ruta que Jellyfin no ve.
    - Añade como biblioteca la carpeta de destino.
    - Deja desactivada la opción de fusionar series repartidas en varias carpetas.
+
+### Tailscale e icono
+
+- Para entrar por Tailscale, activa la integración de Tailscale de Unraid en el contenedor. No
+  hace falta configurar nada en nas-sort: la interfaz usa rutas relativas y no comprueba el
+  host, así que funciona con la IP de la red local, la de Tailscale o el nombre MagicDNS.
+- Deja el puerto igual a los dos lados (`8737:8737`). Serve apunta al puerto del host, y el
+  icono de la plantilla lo sirve el propio contenedor en `http://127.0.0.1:8737/icon.png`. Con
+  otro puerto en el host, la URL de Tailscale y el icono fallan aunque en la red local vaya bien.
 
 ### Identificación (TMDB, TheTVDB y Jellyfin)
 
@@ -112,6 +125,26 @@ Luego, en tu equipo, se recrea la estructura con ficheros vacíos:
 ```sh
 python -m devtools.synth inventario-anime.tsv /tmp/nassort-inventario
 ```
+
+### Versiones
+
+No hay CI en los commits, ramas ni pull requests: el único workflow
+([`release.yml`](.github/workflows/release.yml)) se lanza al empujar un tag de versión.
+Pasa los tests, el frontend y OpenSpec, construye la imagen, la prueba con un árbol sintético en
+solo lectura y después la publica.
+
+| Tag | Imagen | Release |
+|---|---|---|
+| `v1.2.3` | `:1.2.3` y `:latest` | Sí, con las notas de `CHANGELOG.md` |
+| `dev-v1.2.3` | `:dev` (siempre el mismo tag, para probar en el NAS) | No |
+
+```bash
+# 1. Añade la sección "## [1.2.3]" a CHANGELOG.md y haz commit.
+# 2. Crea el tag y súbelo:
+git tag v1.2.3 && git push origin v1.2.3
+```
+
+La versión que muestra la aplicación (`/api/status`) sale del tag.
 
 ### Decisiones y cambios
 
