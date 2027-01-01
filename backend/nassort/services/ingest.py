@@ -168,34 +168,57 @@ class Ingest:
         return self.stats
 
     def _rebuild_dirs(self) -> None:
-        agg: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])  # ficheros, vídeos, bytes
-        for relpath, (size, kind) in self._current.items():
-            d = parent_of(relpath)
-            while True:
-                a = agg[d]
-                a[0] += 1
-                a[1] += kind == "video"
-                a[2] += size
-                if d == "":
-                    break
-                d = parent_of(d)
-        rows = [
-            (self.root_id, d, parent_of(d) if d else "", d.rsplit("/", 1)[-1] if d else "",
-             a[0], a[1], a[2])
-            for d, a in agg.items()
-        ]  # fmt: skip
-        self.db.library.writer.run(
-            lambda c: c.execute("DELETE FROM dirs WHERE root_id = ?", (self.root_id,))
-        )
-        for i in range(0, len(rows), BATCH):
-            chunk = rows[i : i + BATCH]
-            self.db.library.writer.run(
-                lambda c, chunk=chunk: c.executemany(
-                    "INSERT INTO dirs(root_id, relpath, parent, name, file_count, video_count,"
-                    " total_bytes) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    chunk,
-                )
+        rebuild_dirs(self.db, self.root_id, self._current)
+
+
+def rebuild_dirs(db: Database, root_id: int, current: dict[str, tuple[int, str]]) -> None:
+    """Rehace la tabla `dirs` de una raíz a partir de `relpath → (tamaño, tipo)`."""
+    agg: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])  # ficheros, vídeos, bytes
+    for relpath, (size, kind) in current.items():
+        d = parent_of(relpath)
+        while True:
+            a = agg[d]
+            a[0] += 1
+            a[1] += kind == "video"
+            a[2] += size
+            if d == "":
+                break
+            d = parent_of(d)
+    rows = [
+        (root_id, d, parent_of(d) if d else "", d.rsplit("/", 1)[-1] if d else "", a[0], a[1],
+         a[2])
+        for d, a in agg.items()
+    ]  # fmt: skip
+    db.library.writer.run(lambda c: c.execute("DELETE FROM dirs WHERE root_id = ?", (root_id,)))
+    for i in range(0, len(rows), BATCH):
+        chunk = rows[i : i + BATCH]
+        db.library.writer.run(
+            lambda c, chunk=chunk: c.executemany(
+                "INSERT INTO dirs(root_id, relpath, parent, name, file_count, video_count,"
+                " total_bytes) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                chunk,
             )
+        )
+
+
+def rebuild_dirs_from_db(db: Database, root_id: int) -> None:
+    """Igual, pero leyendo los ficheros de la BD (sin tocar el disco), en páginas por id."""
+    current: dict[str, tuple[int, str]] = {}
+    last = 0
+    while True:
+        rows = db.library.readers.read(
+            lambda c, last=last: c.execute(
+                "SELECT id, relpath, size, kind FROM files"
+                " WHERE root_id = ? AND gone = 0 AND id > ? ORDER BY id LIMIT 5000",
+                (root_id, last),
+            ).fetchall()
+        )
+        if not rows:
+            break
+        for r in rows:
+            current[r["relpath"]] = (r["size"], r["kind"])
+        last = rows[-1]["id"]
+    rebuild_dirs(db, root_id, current)
 
 
 def ingest_all(ingest: Ingest, items: Iterable[dict[str, Any]]) -> IngestStats:

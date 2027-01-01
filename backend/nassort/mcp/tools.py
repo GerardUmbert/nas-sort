@@ -21,11 +21,16 @@ from nassort.services.errors import InvalidInputError, NotFoundError
 
 Handler = Callable[[Services, dict[str, Any]], Any]
 
-LEVELS = ("read", "propose", "jobs", "apply")
-LEVEL_SETTING = {"jobs": "mcp_allow_jobs", "apply": "mcp_allow_apply"}
+LEVELS = ("read", "propose", "jobs", "apply", "reorganize")
+LEVEL_SETTING = {
+    "jobs": "mcp_allow_jobs",
+    "apply": "mcp_allow_apply",
+    "reorganize": "mcp_allow_reorganize",
+}
 LEVEL_LABEL = {
     "jobs": "Permitir al agente lanzar análisis y decidir propuestas",
     "apply": "Permitir al agente aplicar, deshacer y reparar",
+    "reorganize": "Permitir al agente mover los ficheros originales",
 }
 
 
@@ -44,7 +49,7 @@ class Tool:
             "inputSchema": self.schema,
             "annotations": {
                 "readOnlyHint": self.level == "read",
-                "destructiveHint": self.level == "apply",
+                "destructiveHint": self.level in ("apply", "reorganize"),
                 "idempotentHint": self.level == "read",
                 "openWorldHint": self.name == "search_metadata",
             },
@@ -337,6 +342,12 @@ def _apply(s: Services, a: dict[str, Any]) -> Any:
 
 
 def _undo(s: Services, a: dict[str, Any]) -> Any:
+    run = s.execution.get_run(_req_int(a, "run_id"))
+    if run.get("kind") == "reorganize" and not s.settings.get("mcp_allow_reorganize"):
+        raise InvalidInputError(
+            "Es una reorganización de originales: el usuario tiene que activar"
+            f" «{LEVEL_LABEL['reorganize']}» en Ajustes"
+        )
     return s.execution.undo(
         _req_int(a, "run_id"), prefix=_str(a, "prefix", 4096), confirm=_int(a, "confirm"),
         author=Author.AI,
@@ -350,6 +361,45 @@ def _repair(s: Services, a: dict[str, Any]) -> Any:
     if not all(isinstance(i, dict) for i in items):
         raise InvalidInputError("items debe ser una lista de {run_id, seq, path?}")
     return s.links.repair(items, author=Author.AI)
+
+
+# ---------------------------------------------------------------------- reorganizar originales
+
+
+def _reorgs(s: Services, a: dict[str, Any]) -> Any:
+    return {"items": s.reorganize.list(_int(a, "limit", 20, 1, 200) or 20)}
+
+
+def _reorg(s: Services, a: dict[str, Any]) -> Any:
+    return s.reorganize.get(_req_int(a, "plan_id"))
+
+
+def _reorg_ops(s: Services, a: dict[str, Any]) -> Any:
+    op = _str(a, "op", 10)
+    if op not in (None, "mkdir", "rename", "relink", "rmdir"):
+        raise InvalidInputError("op: mkdir|rename|relink|rmdir")
+    return s.reorganize.ops(
+        _req_int(a, "plan_id"), after_seq=_int(a, "after_seq", 0) or 0,
+        limit=_int(a, "limit", 200, 1, 2000) or 200, op=op,
+        conflicts_only=bool(a.get("conflicts_only", False)),
+    )  # fmt: skip
+
+
+def _reorg_preflight(s: Services, a: dict[str, Any]) -> Any:
+    return s.reorganize.preflight(_req_int(a, "plan_id"))
+
+
+def _draft_reorg(s: Services, a: dict[str, Any]) -> Any:
+    subdir = _str(a, "subdir", 200)
+    return s.reorganize.draft(
+        root_id=_req_int(a, "root_id"), subdir="Organizado" if subdir is None else subdir,
+        prefix=_str(a, "prefix", 4096), remove_empty=bool(a.get("remove_empty", True)),
+        author=Author.AI,
+    )  # fmt: skip
+
+
+def _apply_reorg(s: Services, a: dict[str, Any]) -> Any:
+    return s.reorganize.execute(_req_int(a, "plan_id"), _int(a, "confirm"), author=Author.AI)
 
 
 TOOLS: tuple[Tool, ...] = (
@@ -664,6 +714,68 @@ TOOLS: tuple[Tool, ...] = (
         ),
         _repair,
         level="apply",
+    ),
+    # ---------------------------------------------------------------- reorganizar originales
+    Tool(
+        "list_reorganizations",
+        "Planes de reorganización de los ficheros originales.",
+        _obj({"limit": INT}),
+        _reorgs,
+    ),
+    Tool(
+        "get_reorganization",
+        "Resumen de un plan de reorganización: movimientos, reapuntados, conflictos.",
+        _obj({"plan_id": INT}, ("plan_id",)),
+        _reorg,
+    ),
+    Tool(
+        "get_reorganization_ops",
+        "Operaciones de un plan de reorganización (origen → destino), paginadas.",
+        _obj(
+            {
+                "plan_id": INT,
+                "after_seq": INT,
+                "limit": INT,
+                "op": {"enum": ["mkdir", "rename", "relink", "rmdir"]},
+                "conflicts_only": {"type": "boolean"},
+            },
+            ("plan_id",),
+        ),
+        _reorg_ops,
+    ),
+    Tool(
+        "reorganization_preflight",
+        "Comprobaciones previas de una reorganización. Da `renames`, el número que hay que pasar"
+        " como confirm a apply_reorganization.",
+        _obj({"plan_id": INT}, ("plan_id",)),
+        _reorg_preflight,
+    ),
+    Tool(
+        "draft_reorganization",
+        "Calcula un plan para mover los ficheros originales de una raíz a la misma estructura que"
+        " su librería de enlaces, bajo `subdir` (por defecto Organizado; vacío = la propia raíz)."
+        " `prefix` limita a una carpeta de la librería. Solo se guarda; no mueve nada.",
+        _obj(
+            {
+                "root_id": INT,
+                "subdir": STR,
+                "prefix": STR,
+                "remove_empty": {"type": "boolean"},
+            },
+            ("root_id",),
+        ),
+        _draft_reorg,
+        level="propose",
+    ),
+    Tool(
+        "apply_reorganization",
+        "Mueve los ficheros originales según el plan (solo rename dentro del mismo origen; nunca"
+        " copia ni sobrescribe) y reapunta los enlaces. Requiere el modo reorganize,"
+        " reorganization_preflight ok y confirm = renames. Se deshace con undo_run. Devuelve"
+        " job_id.",
+        _obj({"plan_id": INT, "confirm": INT}, ("plan_id", "confirm")),
+        _apply_reorg,
+        level="reorganize",
     ),
 )
 

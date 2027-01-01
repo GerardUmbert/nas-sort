@@ -328,6 +328,38 @@ LIBRARY: list[Step] = [
         "CREATE INDEX proposals_status ON proposals(status, id)",
         "CREATE INDEX proposals_target ON proposals(kind, target, status)",
     ],
+    # 9: reorganizar los originales (add-source-reorganization, D-047..D-049)
+    [
+        """CREATE TABLE reorg_plans (
+            id INTEGER PRIMARY KEY,
+            created_at TEXT NOT NULL,
+            root_id INTEGER NOT NULL REFERENCES roots(id),
+            subdir TEXT NOT NULL,
+            prefix TEXT,
+            remove_empty INTEGER NOT NULL DEFAULT 1,
+            hash TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('ready', 'blocked', 'applied')),
+            stats_json TEXT NOT NULL,
+            warnings_json TEXT NOT NULL DEFAULT '[]',
+            author TEXT NOT NULL CHECK (author IN ('user', 'ai', 'auto'))
+        )""",
+        """CREATE TABLE reorg_ops (
+            plan_id INTEGER NOT NULL REFERENCES reorg_plans(id),
+            seq INTEGER NOT NULL,
+            op TEXT NOT NULL CHECK (op IN ('mkdir', 'rename', 'relink', 'rmdir')),
+            file_id INTEGER REFERENCES files(id),
+            src TEXT,
+            dst TEXT NOT NULL,
+            size INTEGER,
+            mtime_ns INTEGER,
+            ino INTEGER,
+            link_run_id INTEGER,
+            link_seq INTEGER,
+            conflict TEXT,
+            PRIMARY KEY (plan_id, seq)
+        )""",
+        "CREATE INDEX reorg_ops_conflict ON reorg_ops(plan_id, conflict)",
+    ],
 ]
 
 JOURNAL: list[Step] = [
@@ -368,6 +400,11 @@ JOURNAL: list[Step] = [
         "CREATE INDEX ops_state ON ops(state, run_id, seq)",
         "CREATE INDEX ops_dst ON ops(dst_path)",
         "CREATE INDEX runs_plan ON runs(plan_id, id)",
+    ],
+    # 3: reorganizar los originales (add-source-reorganization, D-048, D-049)
+    [
+        "ALTER TABLE runs ADD COLUMN kind TEXT NOT NULL DEFAULT 'links'",
+        "CREATE INDEX ops_src ON ops(src_path)",
     ],
 ]
 

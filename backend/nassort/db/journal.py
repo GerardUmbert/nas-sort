@@ -101,14 +101,16 @@ class Journal:
         source_run_id: int | None = None,
         dest_root: str | None = None,
         note: str | None = None,
+        kind: str = "links",
     ) -> int:
         ts = now_iso()
 
         def job(conn: sqlite3.Connection) -> int:
             cur = conn.execute(
                 "INSERT INTO runs(plan_id, plan_hash, mode, started_at, status, author,"
-                " source_run_id, dest_root, note) VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?)",
-                (plan_id, plan_hash, mode, ts, author, source_run_id, dest_root, note),
+                " source_run_id, dest_root, note, kind)"
+                " VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?, ?)",
+                (plan_id, plan_hash, mode, ts, author, source_run_id, dest_root, note, kind),
             )
             return int(cur.lastrowid)
 
@@ -118,6 +120,7 @@ class Journal:
                 "ev": "run",
                 "run_id": run_id,
                 "mode": mode,
+                "kind": kind,
                 "plan_id": plan_id,
                 "plan_hash": plan_hash,
                 "author": author,
@@ -168,6 +171,27 @@ class Journal:
                 " error = excluded.error, content_hash = COALESCE(excluded.content_hash,"
                 " ops.content_hash), ts = excluded.ts",
                 rows,
+            )
+        )
+
+    def retarget(self, items: list[tuple[int, int, str, str | None]]) -> None:
+        """El original de unas operaciones se ha movido (D-049): `(run_id, seq, src_path,
+        link_target)`. Con `link_target` None solo cambia `src_path` (copias)."""
+        if not items:
+            return
+        ts = now_iso()
+        events = []
+        for run_id, seq, src, link in items:
+            ev = {"ev": "op", "run_id": run_id, "seq": seq, "src_path": src, "ts": ts}
+            if link is not None:
+                ev["link_target"] = link
+            events.append(ev)
+        self.log.append_many(events)
+        self.writer.run(
+            lambda c: c.executemany(
+                "UPDATE ops SET src_path = ?, link_target = COALESCE(?, link_target), ts = ?"
+                " WHERE run_id = ? AND seq = ?",
+                [(src, link, ts, run_id, seq) for run_id, seq, src, link in items],
             )
         )
 

@@ -54,8 +54,9 @@ export type Root = {
 
 export type Status = {
   version: string;
-  mode: "readonly" | "write";
+  mode: "readonly" | "write" | "reorganize";
   can_apply: boolean;
+  can_reorganize?: boolean;
   roots: Root[];
   warnings: string[];
 };

@@ -33,22 +33,30 @@ class StatusService:
             warnings.append(loc)
         mounted_sources = [r for r in roots if r["kind"] == "source" and r["origin"] == "mount"]
         writable_sources = [r["path"] for r in mounted_sources if r["writable"]]
-        if writable_sources:
+        reorganize = self.settings.mode is Mode.REORGANIZE
+        if writable_sources and not reorganize:
             warnings.append(
                 "Origen montado con escritura: "
                 + ", ".join(writable_sources)
                 + ". Aplicar planes está bloqueado hasta que se monte en solo lectura (ro)."
             )
+        if reorganize:
+            warnings.append(
+                "Modo reorganizar originales (NASSORT_MODE=reorganize): nas-sort puede mover tus"
+                " ficheros reales. Cuando termines, vuelve a write o readonly y monta el origen en"
+                " solo lectura."
+            )
         can_apply = (
-            self.settings.mode is Mode.WRITE
+            self.settings.mode.writes
             and bool(mounted_sources)
-            and not writable_sources
+            and (reorganize or not writable_sources)
             and any(r["writable"] for r in roots if r["kind"] == "dest")
         )
         return {
             "version": __version__,
             "mode": self.settings.mode.value,
             "can_apply": can_apply,
+            "can_reorganize": reorganize and bool(writable_sources),
             "roots": [
                 {
                     "id": r["id"],

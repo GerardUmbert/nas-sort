@@ -35,3 +35,11 @@ class SourceWritableError(FsGuardError):
         super().__init__(
             f"Origen montado con escritura: {names}. Móntalo en solo lectura (ro) para aplicar."
         )
+
+
+class CrossDeviceError(FsGuardError):
+    """Mover cambiaría de disco o de share (`EXDEV`). Nunca se copia: se detiene (D-048)."""
+
+
+class ReorganizeModeError(FsGuardError):
+    """Una operación sobre un origen fuera del modo `reorganize` (D-047)."""

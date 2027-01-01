@@ -20,16 +20,23 @@ symlinks a los originales y subtítulos/NFO como ficheros pequeños.
 1. **Nunca acceder, montar, escanear ni probar contra carpetas multimedia reales ni contra el NAS.**
    Todo test y toda prueba manual usan árboles sintéticos generados en `tmp_path`. Para reproducir
    una estructura real, se usa un `inventario.tsv` (solo texto) que recrea ficheros vacíos.
-2. Los originales se montan **siempre en solo lectura** (D-018). Ningún código, plantilla ni
-   documento debe proponer montarlos con escritura.
+2. Los originales se montan **en solo lectura** (D-018), y así va la plantilla. La única
+   excepción es el modo `reorganize` (D-047), que el usuario activa a propósito para mover sus
+   originales: solo ahí el origen se monta con escritura, y la documentación dice que se vuelva a
+   `ro` al terminar. Nada más puede proponer montar los originales con escritura.
 3. Ningún código fuera de `backend/nassort/fsguard/` puede escribir, borrar, renombrar ni enlazar
    ficheros fuera de `/config`. Si una tarea parece necesitarlo, se amplía el FS Guard con su spec.
-4. El FS Guard no tiene ni tendrá `rename`, `move` ni borrado genérico sin una decisión nueva.
+4. El FS Guard no tiene `move`, copia entre discos ni borrado genérico de ficheros. En los
+   originales solo tiene, y solo en modo `reorganize`: `mkdir_source`, `rename_source` (dentro de
+   la misma raíz y sin sobrescribir nunca) y `rmdir_empty_source` (carpetas vacías). Cualquier
+   operación nueva necesita una decisión nueva.
 5. El servidor MCP (D-046) va por niveles:
    - Sin permisos extra solo lee y propone.
    - Los trabajos y las decisiones sobre propuestas necesitan `mcp_allow_jobs`.
    - Aplicar, deshacer y reparar necesitan `mcp_allow_apply`, con el mismo preflight y la misma
      confirmación que la interfaz.
+   - Mover los originales, o deshacer ese movimiento, necesita `mcp_allow_reorganize` y el modo
+     `reorganize`.
    - Ninguna herramienta cambia ajustes, el modo ni el token, y todo lo que hace el agente lleva
      autor `ai`.
    - `nassort/mcp/` solo importa servicios (lo comprueba el test de capas). Cada herramienta nueva

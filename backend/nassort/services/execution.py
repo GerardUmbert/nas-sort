@@ -164,6 +164,8 @@ class ExecutionService:
         self.journal = db.journal
         self.disk_free = disk_free
         self.sleep = sleep
+        # La reorganización de originales (D-049) se registra aquí para deshacer y recuperar.
+        self.reorganizer: Any = None
 
     # ------------------------------------------------------------------ FS Guard
 
@@ -214,8 +216,8 @@ class ExecutionService:
         def add(cid: str, ok: bool, message: str, level: str = "error") -> None:
             checks.append({"id": cid, "ok": bool(ok), "level": level, "message": message})
 
-        if self.config.mode is Mode.WRITE:
-            add("mode", True, "Modo escritura (NASSORT_MODE=write)")
+        if self.config.mode.writes:
+            add("mode", True, f"Modo escritura (NASSORT_MODE={self.config.mode.value})")
         else:
             add(
                 "mode",
@@ -230,6 +232,13 @@ class ExecutionService:
         writable = [r["path"] for r in present if r["writable"]]
         if not present:
             add("sources", False, "No hay ningún origen montado en el contenedor")
+        elif writable and self.config.mode is Mode.REORGANIZE:
+            add(
+                "sources",
+                True,
+                "Orígenes con escritura (modo reorganizar): el plan de enlaces no los toca",
+                level="warning",
+            )
         elif writable:
             add(
                 "sources",
@@ -346,13 +355,13 @@ class ExecutionService:
         self, plan_id: int, confirm: int | None, *, author: Author = Author.USER
     ) -> dict[str, Any]:
         # Modo y orígenes primero: en solo lectura se responde 409 aunque el plan no exista.
-        if self.config.mode is not Mode.WRITE:
+        if not self.config.mode.writes:
             raise PreflightError(
                 {"checks": [{"id": "mode", "level": "error", "ok": False,
                              "message": "nas-sort está en modo solo lectura"}]}
             )  # fmt: skip
         writable = [r["path"] for r in self.mounted_sources() if r["writable"]]
-        if writable:
+        if writable and self.config.mode is Mode.WRITE:
             raise PreflightError(
                 {"checks": [{"id": "sources", "level": "error", "ok": False,
                              "message": "Origen montado con escritura: " + ", ".join(writable)}]}
@@ -472,8 +481,13 @@ class ExecutionService:
 
     # ------------------------------------------------------------------ deshacer
 
+    def _is_reorganization(self, run_id: int) -> bool:
+        return self.reorganizer is not None and self.get_run(run_id).get("kind") == "reorganize"
+
     def _undo_rows(self, run_id: int, prefix: str | None) -> tuple[dict, list[dict[str, Any]]]:
         run = self.get_run(run_id)
+        if run.get("kind", "links") != "links":
+            raise InvalidInputError("Esta ejecución es una reorganización de originales")
         if run["mode"] != "apply":
             raise InvalidInputError("Solo se deshacen ejecuciones de aplicar")
         if run["status"] == "running":
@@ -496,6 +510,9 @@ class ExecutionService:
         return run, rows
 
     def undo_preview(self, run_id: int, prefix: str | None = None) -> dict[str, Any]:
+        if self._is_reorganization(run_id):
+            _whole(prefix)
+            return self.reorganizer.undo_preview(run_id)
         _run, rows = self._undo_rows(run_id, prefix)
         removing: set[str] = set()
         counts = {"remove": 0, "gone": 0, "keep": 0}
@@ -553,7 +570,10 @@ class ExecutionService:
         confirm: int | None = None,
         author: Author = Author.USER,
     ) -> dict[str, Any]:
-        if self.config.mode is not Mode.WRITE:
+        if self._is_reorganization(run_id):
+            _whole(prefix)
+            return self.reorganizer.undo(run_id, confirm=confirm, author=author)
+        if not self.config.mode.writes:
             raise PreflightError(
                 {"checks": [{"level": "error", "ok": False,
                              "message": "nas-sort está en modo solo lectura"}]}
@@ -656,16 +676,20 @@ class ExecutionService:
             lambda c: [
                 dict(r)
                 for r in c.execute(
-                    "SELECT o.*, r.mode, r.source_run_id FROM ops o JOIN runs r ON r.id = o.run_id"
-                    " WHERE o.state = 'pending' ORDER BY o.run_id, o.seq"
+                    "SELECT o.*, r.mode, r.kind, r.dest_root, r.source_run_id FROM ops o"
+                    " JOIN runs r ON r.id = o.run_id WHERE o.state = 'pending'"
+                    " ORDER BY o.run_id, o.seq"
                 )
             ]
         )
         counts = {"done": 0, "skipped": 0, "failed": 0, "runs": 0}
         finals: list[OpRecord] = []
+        moved: list[dict[str, Any]] = []
         for r in rows:
             state, error, digest = self._recover_one(r)
             counts[state] += 1
+            if state == "done" and r["op"] in ("rename_source", "relink_own_symlink"):
+                moved.append(r)
             finals.append(
                 OpRecord(r["run_id"], r["seq"], r["op"], r["dst_path"], state=state,
                          error=error, content_hash=digest)
@@ -684,6 +708,8 @@ class ExecutionService:
                     )  # fmt: skip
         for i in range(0, len(finals), PAGE):
             self.journal.record_many(finals[i : i + PAGE])
+        if moved and self.reorganizer is not None:
+            self.reorganizer.after_recover(moved)
         running = self.db.journal_store.readers.read(
             lambda c: [r["id"] for r in c.execute("SELECT id FROM runs WHERE status = 'running'")]
         )
@@ -707,10 +733,21 @@ class ExecutionService:
             if digest and digest == expected:
                 return "done", None, digest
             return "failed", f"{lost}: el fichero no coincide con el esperado; se conserva", None
-        if op == "mkdir":
+        if op in ("mkdir", "mkdir_source"):
             if os.path.isdir(dst) and not os.path.islink(dst):
                 return "skipped", f"{lost}: la carpeta existe pero no se sabe si la creamos", None
             return "failed", f"{lost}: la carpeta no llegó a crearse", None
+        if op == "rename_source":  # D-049: hecho si está en la ruta nueva y no en la vieja
+            src = r["src_path"] or ""
+            if _lexists(dst) and not _lexists(src):
+                return "done", None, None
+            if _lexists(src) and not _lexists(dst):
+                return "failed", f"{lost}: el fichero no llegó a moverse", None
+            return "failed", f"{lost}: el fichero está en las dos rutas o en ninguna", None
+        if op == "relink_own_symlink":
+            if _is_link_to(dst, r["link_target"]):
+                return "done", None, None
+            return "failed", f"{lost}: el enlace sigue apuntando al sitio anterior", None
         # Operaciones de quitar (deshacer, reparar).
         if not _lexists(dst):
             return "done", None, None
@@ -890,3 +927,8 @@ class _Runner:
                 f"{MAX_CONSECUTIVE_FAILURES} fallos seguidos: la ejecución se detiene."
                 f" Último error: {error}"
             )
+
+
+def _whole(prefix: str | None) -> None:
+    if prefix:
+        raise InvalidInputError("Una reorganización se deshace entera: no admite carpeta")

@@ -8,11 +8,13 @@ from nassort.config import Mode
 from nassort.fsguard import (
     ALLOWED_OPERATIONS,
     ConflictError,
+    CrossDeviceError,
     NotArmedError,
     OperationNotAllowedError,
     OperationRefusedError,
     OpStatus,
     ReadOnlyModeError,
+    ReorganizeModeError,
     SourceWritableError,
 )
 from nassort.fsguard.guard import read_link
@@ -82,6 +84,10 @@ def test_operacion_no_admitida(guard, roots):
         "remove_own_symlink",
         "remove_own_file",
         "rmdir_own_empty",
+        "relink_own_symlink",
+        "mkdir_source",
+        "rename_source",
+        "rmdir_empty_source",
     } == ALLOWED_OPERATIONS
     assert not any(hasattr(guard, name) for name in ("rename", "move", "chmod", "remove"))
 
@@ -323,3 +329,109 @@ def test_mkdir_idempotente_y_conflicto(guard, roots):
     (dest / "f").write_text("x")
     with pytest.raises(ConflictError):
         guard.mkdir(dest / "f")
+
+
+# ---------------------------------------------------------------- reorganizar (D-047, D-048)
+
+
+def _reorg_guard(source, dest, mode=Mode.REORGANIZE):
+    return make_guard(source, dest, mode=mode, writable_probe=lambda p: True).arm()
+
+
+def test_en_modo_write_no_se_toca_el_origen(roots, video):
+    source, dest = roots
+    g = make_guard(source, dest).arm()
+    before = snapshot(source)
+    for op, kw in (
+        ("mkdir_source", {"path": source / "Nueva"}),
+        ("rename_source", {"source": video, "path": source / "otro.avi"}),
+        ("rmdir_empty_source", {"path": video.parent}),
+    ):
+        with pytest.raises(ReorganizeModeError):
+            g.execute(op, **kw)
+    assert snapshot(source) == before
+    # Y en modo write un origen escribible sigue bloqueando aplicar.
+    with pytest.raises(SourceWritableError):
+        make_guard(source, dest, writable_probe=lambda p: True).arm()
+
+
+def test_rename_source_mueve_sin_sobrescribir(roots, video, sub):
+    source, dest = roots
+    g = _reorg_guard(source, dest)
+    ino = os.lstat(video).st_ino
+    g.mkdir_source(source / "Organizado" / "Serie")
+    new = source / "Organizado" / "Serie" / "S01E01.avi"
+    res = g.rename_source(video, new, expect_ino=ino)
+    assert res.status is OpStatus.DONE and not video.exists()
+    assert os.lstat(new).st_ino == ino and new.read_bytes() == b"video original"
+    # Repetir no hace nada (ya está en su sitio).
+    assert g.rename_source(video, new, expect_ino=ino).status is OpStatus.EXISTS
+    # Nunca sobrescribe.
+    with pytest.raises(ConflictError):
+        g.rename_source(sub, new)
+    assert new.read_bytes() == b"video original" and sub.exists()
+
+
+def test_rename_source_confinado(roots, video, tmp_path):
+    source, dest = roots
+    g = _reorg_guard(source, dest)
+    for bad in (dest / "x.avi", tmp_path / "fuera.avi", source):
+        with pytest.raises(OperationRefusedError):
+            g.rename_source(video, bad)
+    with pytest.raises(OperationRefusedError):
+        g.rename_source(video, source / "no-existe" / "x.avi")  # la carpeta debe existir
+    with pytest.raises(ConflictError):
+        g.rename_source(video, source / "x.avi", expect_ino=-1)  # otro fichero
+    assert video.exists()
+
+
+def test_rename_source_nunca_copia_entre_discos(roots, video, monkeypatch):
+    import errno
+
+    from nassort.fsguard import guard as guard_mod
+
+    source, dest = roots
+    g = _reorg_guard(source, dest)
+
+    def cross(*_a, **_k):
+        raise OSError(errno.EXDEV, "Invalid cross-device link")
+
+    monkeypatch.setattr(guard_mod.os, "rename", cross)
+    with pytest.raises(CrossDeviceError):
+        g.rename_source(video, source / "x.avi")
+    assert video.read_bytes() == b"video original" and not (source / "x.avi").exists()
+
+
+def test_rmdir_empty_source(roots, video):
+    source, dest = roots
+    g = _reorg_guard(source, dest)
+    with pytest.raises(ConflictError):
+        g.rmdir_empty_source(video.parent)  # no está vacía
+    with pytest.raises(OperationRefusedError):
+        g.rmdir_empty_source(source)  # nunca la raíz
+    empty = source / "vacia"
+    empty.mkdir()
+    assert g.rmdir_empty_source(empty).status is OpStatus.DONE
+    assert g.rmdir_empty_source(empty).status is OpStatus.GONE
+    with pytest.raises(OperationRefusedError):
+        g.mkdir_source(dest / "x")
+
+
+def test_relink_own_symlink(roots, video, sub):
+    source, dest = roots
+    g = _reorg_guard(source, dest)
+    link = dest / "e.avi"
+    g.symlink(link, video)
+    moved = source / "movido.avi"
+    g.rename_source(video, moved)
+    with pytest.raises(ConflictError):
+        g.relink_own_symlink(link, sub, moved)  # apunta a otro sitio: se conserva
+    assert g.relink_own_symlink(link, video, moved).status is OpStatus.DONE
+    assert os.path.normpath(read_link(link)) == os.path.normpath(str(moved))
+    assert link.read_bytes() == b"video original"
+    assert g.relink_own_symlink(link, video, moved).status is OpStatus.EXISTS
+    assert [p.name for p in dest.iterdir()] == ["e.avi"]  # sin temporales
+    real = dest / "real.avi"
+    real.write_bytes(b"x")
+    with pytest.raises(ConflictError):
+        g.relink_own_symlink(real, video, moved)

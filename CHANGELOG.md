@@ -22,6 +22,10 @@ como notas de la GitHub Release.
 - Con permisos que se activan en Ajustes, el agente también puede lanzar análisis, decidir
   propuestas, y aplicar o deshacer planes con las mismas comprobaciones que la interfaz. Todo
   queda con autor `ai`.
+- Reorganizar los originales (modo `reorganize`, con el origen montado en `rw`): mueve cada
+  fichero real a la ruta de su enlace, con `rename` en la misma raíz. Nunca copia ni
+  sobrescribe, y se para si un movimiento cambiaría de disco. Los enlaces y la BD siguen a los
+  ficheros, y se puede deshacer entera. Por MCP necesita su propio permiso.
 
 ## [0.1.0]
 

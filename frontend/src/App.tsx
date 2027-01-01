@@ -5,6 +5,7 @@ import { SourcesPage } from "./pages/Sources";
 import { LinksPage } from "./pages/Links";
 import { PlanPage } from "./pages/Plan";
 import { RunsPage } from "./pages/Runs";
+import { ReorganizePage } from "./pages/Reorganize";
 import { ProposalsPage } from "./pages/Proposals";
 import { SeriesPage } from "./pages/Series";
 import { SettingsPage } from "./pages/Settings";
@@ -18,8 +19,15 @@ export const ROUTES: Route[] = [
   { id: "plan", label: "Plan", ready: true },
   { id: "ejecuciones", label: "Ejecuciones", ready: true },
   { id: "enlaces", label: "Salud de enlaces", ready: true },
+  { id: "reorganizar", label: "Reorganizar originales", ready: true },
   { id: "ajustes", label: "Ajustes", ready: true },
 ];
+
+const MODE_LABEL: Record<string, string> = {
+  readonly: "Solo lectura",
+  write: "Escritura",
+  reorganize: "Reorganizar originales",
+};
 
 export function useHashRoute(): [string, string[]] {
   const read = () => {
@@ -60,10 +68,10 @@ export function App() {
         <header className="topbar">
           {status.data && (
             <span className={`pill mode-${status.data.mode}`}>
-              {status.data.mode === "readonly" ? "Solo lectura" : "Escritura"}
+              {MODE_LABEL[status.data.mode] ?? status.data.mode}
             </span>
           )}
-          {status.data && !status.data.can_apply && status.data.mode === "write" && (
+          {status.data && !status.data.can_apply && status.data.mode !== "readonly" && (
             <span className="pill warn">Aplicar bloqueado</span>
           )}
           <span className="spacer" />
@@ -103,6 +111,8 @@ function Page({ route, args, onChange }: { route: string; args: string[]; onChan
       return <RunsPage args={args} />;
     case "enlaces":
       return <LinksPage />;
+    case "reorganizar":
+      return <ReorganizePage args={args} />;
     case "ajustes":
       return <SettingsPage />;
     default: {

@@ -14,20 +14,26 @@ DEFAULT_PORT = 8737
 class Mode(StrEnum):
     READONLY = "readonly"
     WRITE = "write"
+    REORGANIZE = "reorganize"
+    """D-047: lo de `write` y, además, mover los originales (origen montado con escritura)."""
+
+    @property
+    def writes(self) -> bool:
+        return self is not Mode.READONLY
 
 
 def parse_mode(raw: str | None) -> tuple[Mode, str | None]:
     """Devuelve el modo y, si el valor no era válido, un aviso.
 
-    Cualquier valor que no sea exactamente `readonly` o `write` arranca en solo lectura.
+    Cualquier valor que no sea exactamente `readonly`, `write` o `reorganize` arranca en solo
+    lectura.
     """
     if raw is None or raw.strip() == "":
         return Mode.READONLY, None
     value = raw.strip().lower()
-    if value == Mode.WRITE.value:
-        return Mode.WRITE, None
-    if value == Mode.READONLY.value:
-        return Mode.READONLY, None
+    for mode in Mode:
+        if value == mode.value:
+            return mode, None
     return Mode.READONLY, f"NASSORT_MODE={raw!r} no es válido: se arranca en solo lectura"
 
 

@@ -1,7 +1,8 @@
 """Servidor MCP (spec `mcp-server`): token, protocolo y herramientas por niveles (D-045, D-046).
 
 Sin permisos extra, la IA solo lee y propone. Con `mcp_allow_jobs` lanza análisis y decide
-propuestas; con `mcp_allow_apply` aplica y deshace en el destino, nunca en los originales.
+propuestas; con `mcp_allow_apply` aplica y deshace en el destino. Mover los originales pide
+además el modo reorganize y `mcp_allow_reorganize` (D-047).
 Árbol sintético en `tmp_path` y red falsa.
 """
 
@@ -23,14 +24,19 @@ READ_TOOLS = {
     "get_status", "list_roots", "list_series", "get_series", "get_episode_matrix",
     "get_versions", "list_unassigned_files", "search_metadata", "list_proposals", "list_plans",
     "get_plan", "get_plan_ops", "list_runs", "get_run_ops", "get_link_health", "get_job",
-    "list_jobs", "preflight_plan", "undo_preview",
+    "list_jobs", "preflight_plan", "undo_preview", "list_reorganizations", "get_reorganization",
+    "get_reorganization_ops", "reorganization_preflight",
 }  # fmt: skip
-PROPOSE_TOOLS = {"propose_identification", "propose_mapping", "propose_group_change", "draft_plan"}
+PROPOSE_TOOLS = {
+    "propose_identification", "propose_mapping", "propose_group_change", "draft_plan",
+    "draft_reorganization",
+}  # fmt: skip
 JOB_TOOLS = {
     "scan_root", "analyze_root", "identify_series", "probe_quality", "check_links",
     "accept_proposal", "reject_proposal", "cancel_job",
 }  # fmt: skip
 APPLY_TOOLS = {"apply_plan", "undo_run", "repair_links"}
+REORG_TOOLS = {"apply_reorganization"}
 
 
 @pytest.fixture
@@ -129,7 +135,9 @@ def test_lista_cerrada_por_niveles(client):
     assert _names(client) == READ_TOOLS | PROPOSE_TOOLS | JOB_TOOLS
     svc.settings.update({"mcp_allow_jobs": "false", "mcp_allow_apply": "true"})
     assert _names(client) == READ_TOOLS | PROPOSE_TOOLS | APPLY_TOOLS
-    svc.settings.update({"mcp_allow_jobs": True})
+    svc.settings.update({"mcp_allow_apply": False, "mcp_allow_reorganize": True})
+    assert _names(client) == READ_TOOLS | PROPOSE_TOOLS | REORG_TOOLS
+    svc.settings.update({"mcp_allow_jobs": True, "mcp_allow_apply": True})
     tools = rpc(client, "tools/list")["result"]["tools"]
     assert {t["name"] for t in tools} == {t.name for t in TOOLS}
 
@@ -139,7 +147,7 @@ def test_lista_cerrada_por_niveles(client):
     for t in tools:
         assert t["inputSchema"]["type"] == "object"
         assert t["annotations"]["readOnlyHint"] == (t["name"] in READ_TOOLS)
-        assert t["annotations"]["destructiveHint"] == (t["name"] in APPLY_TOOLS)
+        assert t["annotations"]["destructiveHint"] == (t["name"] in APPLY_TOOLS | REORG_TOOLS)
     # Los ajustes de permisos no aceptan valores raros.
     r = client.put("/api/settings", json={"mcp_allow_apply": "quizá"})
     assert r.status_code == 422 or r.status_code == 400

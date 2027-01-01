@@ -18,6 +18,8 @@ const LABELS: Record<string, string> = {
   mcp_token: "Token del servidor MCP en /mcp (vacío = apagado; sin más permisos, el agente solo lee y propone)",
   mcp_allow_jobs: "Permitir al agente lanzar análisis y decidir propuestas",
   mcp_allow_apply: "Permitir al agente aplicar, deshacer y reparar (necesita el modo escritura)",
+  mcp_allow_reorganize:
+    "Permitir al agente mover los ficheros originales y deshacerlo (necesita el modo reorganize)",
   apply_pause_ms: "Pausa entre operaciones al aplicar (ms)",
 };
 

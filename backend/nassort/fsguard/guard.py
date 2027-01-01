@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import contextlib
+import errno
 import hashlib
 import os
 import stat
@@ -14,10 +15,12 @@ from typing import Any
 from nassort.config import Mode
 from nassort.fsguard.errors import (
     ConflictError,
+    CrossDeviceError,
     NotArmedError,
     OperationNotAllowedError,
     OperationRefusedError,
     ReadOnlyModeError,
+    ReorganizeModeError,
     SourceWritableError,
 )
 from nassort.roots import is_writable, normalize_root, validate_roots
@@ -31,8 +34,14 @@ ALLOWED_OPERATIONS = frozenset(
         "remove_own_symlink",
         "remove_own_file",
         "rmdir_own_empty",
+        "relink_own_symlink",
+        # Solo en modo `reorganize` (D-047): escriben en un origen.
+        "mkdir_source",
+        "rename_source",
+        "rmdir_empty_source",
     }
 )
+SOURCE_OPERATIONS = frozenset({"mkdir_source", "rename_source", "rmdir_empty_source"})
 
 SMALL_FILE_EXTENSIONS = frozenset(
     {
@@ -147,12 +156,17 @@ class FsGuard:
     # ------------------------------------------------------------------ armado
 
     def check_ready(self) -> None:
-        """Comprueba, sin escribir, que se puede aplicar: modo write y orígenes en solo lectura."""
-        if self.mode is not Mode.WRITE:
+        """Comprueba, sin escribir, que se puede aplicar.
+
+        En `write`, los orígenes tienen que estar en solo lectura. En `reorganize` (D-047) el
+        usuario los ha montado con escritura a propósito.
+        """
+        if not self.mode.writes:
             raise ReadOnlyModeError("nas-sort está en modo solo lectura (NASSORT_MODE=readonly)")
-        writable = [s for s in self.sources if self._writable_probe(s)]
-        if writable:
-            raise SourceWritableError(writable)
+        if self.mode is Mode.WRITE:
+            writable = [s for s in self.sources if self._writable_probe(s)]
+            if writable:
+                raise SourceWritableError(writable)
 
     def arm(self) -> FsGuard:
         self._armed = False
@@ -170,10 +184,17 @@ class FsGuard:
         self.disarm()
 
     def _require_armed(self) -> None:
-        if self.mode is not Mode.WRITE:
+        if not self.mode.writes:
             raise ReadOnlyModeError("nas-sort está en modo solo lectura (NASSORT_MODE=readonly)")
         if not self._armed:
             raise NotArmedError("El FS Guard no está armado: llama a arm() antes de aplicar")
+
+    def _require_reorganize(self) -> None:
+        self._require_armed()
+        if self.mode is not Mode.REORGANIZE:
+            raise ReorganizeModeError(
+                "Solo se escribe en los originales en modo reorganizar (NASSORT_MODE=reorganize)"
+            )
 
     # ------------------------------------------------------------------ despacho
 
@@ -222,6 +243,35 @@ class FsGuard:
         if self._in_source(parent_real):
             raise OperationRefusedError(f"El destino resuelto está dentro de un origen: {p}")
         return p
+
+    def check_source_path(self, path: Path | str, what: str = "La ruta") -> tuple[Path, Path]:
+        """Valida una ruta dentro de un origen (que puede no existir aún). Devuelve (ruta, raíz).
+
+        Nunca la propia raíz, nunca dentro de un destino y sin atravesar enlaces simbólicos.
+        """
+        p = self._clean(path, what)
+        root = next((s for s in self.sources if _within(p, s)), None)
+        if root is None:
+            raise OperationRefusedError(f"{what} está fuera de las raíces de origen: {p}")
+        if p == root:
+            raise OperationRefusedError("No se puede operar sobre la propia raíz de origen")
+        if any(_within(p, d) for d in self.dests):
+            raise OperationRefusedError(f"{what} está dentro de un destino: {p}")
+        cur = root
+        for part in p.relative_to(root).parts[:-1]:
+            cur = cur / part
+            try:
+                st = os.lstat(cur)
+            except FileNotFoundError:
+                break
+            if stat.S_ISLNK(st.st_mode):
+                raise OperationRefusedError(f"El camino atraviesa un enlace simbólico: {cur}")
+            if not stat.S_ISDIR(st.st_mode):
+                raise OperationRefusedError(f"El camino atraviesa algo que no es carpeta: {cur}")
+        real_parent = Path(os.path.realpath(p.parent))
+        if not _within(real_parent, root):
+            raise OperationRefusedError(f"{what} resuelta sale de su raíz de origen: {p}")
+        return p, root
 
     def check_source_file(self, path: Path | str) -> tuple[Path, os.stat_result]:
         """Valida que `path` es un fichero regular existente dentro de un origen."""
@@ -340,6 +390,110 @@ class FsGuard:
         except OSError as e:
             raise ConflictError(f"La carpeta no está vacía; se conserva: {p}") from e
         return OpResult("rmdir_own_empty", str(p), OpStatus.DONE)
+
+    def relink_own_symlink(
+        self, path: Path | str, old_target: Path | str, new_target: Path | str
+    ) -> OpResult:
+        """Cambia el objetivo de un enlace nuestro (el que apunta a `old_target`) sin dejar
+        nunca la ruta vacía: crea un enlace temporal y lo publica encima con `replace`."""
+        self._require_armed()
+        link = self.check_dest(path)
+        new, _ = self.check_source_file(new_target)
+        try:
+            st = os.lstat(link)
+        except FileNotFoundError as e:
+            raise ConflictError(f"El enlace ya no existe: {link}") from e
+        if not stat.S_ISLNK(st.st_mode):
+            raise ConflictError(f"No es un enlace simbólico; se conserva: {link}")
+        current = os.path.normpath(read_link(link))
+        if current == str(new):
+            return OpResult("relink_own_symlink", str(link), OpStatus.EXISTS, target=str(new))
+        if current != os.path.normpath(str(old_target)):
+            raise ConflictError(f"El enlace apunta a otro sitio ({current}); se conserva: {link}")
+        tmp = link.parent / f".nassort-{uuid.uuid4().hex}.lnk"
+        try:
+            os.symlink(new, tmp)
+            os.replace(tmp, link)  # solo sustituye nuestro enlace, ya comprobado
+        finally:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(tmp)
+        return OpResult("relink_own_symlink", str(link), OpStatus.DONE, target=str(new))
+
+    # ------------------------------------------------------------------ originales (reorganize)
+
+    def mkdir_source(self, path: Path | str) -> OpResult:
+        self._require_reorganize()
+        p, root = self.check_source_path(path, "La carpeta")
+        created: list[str] = []
+        cur = root
+        for part in p.relative_to(root).parts:
+            cur = cur / part
+            try:
+                os.mkdir(cur)
+                created.append(str(cur))
+            except FileExistsError:
+                st = os.lstat(cur)
+                if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+                    raise ConflictError(f"Ya existe y no es una carpeta: {cur}") from None
+        status = OpStatus.DONE if created else OpStatus.EXISTS
+        return OpResult("mkdir_source", str(p), status, created=tuple(created))
+
+    def rename_source(
+        self, source: Path | str, path: Path | str, expect_ino: int | None = None
+    ) -> OpResult:
+        """Mueve un original a otra ruta de su misma raíz. Nunca sobrescribe, nunca copia."""
+        self._require_reorganize()
+        dst, dst_root = self.check_source_path(path, "El destino")
+        src_clean = self._clean(source, "El original")
+        if not os.path.lexists(src_clean) and expect_ino is not None:
+            with contextlib.suppress(FileNotFoundError):
+                st = os.lstat(dst)
+                if stat.S_ISREG(st.st_mode) and st.st_ino == expect_ino:
+                    return OpResult("rename_source", str(dst), OpStatus.EXISTS,
+                                    target=str(src_clean), size=st.st_size)  # fmt: skip
+        src, st = self.check_source_file(source)
+        src_root = next(s for s in self.sources if _within(src, s))
+        if src_root != dst_root:
+            raise CrossDeviceError(f"El destino está en otra raíz de origen; no se mueve: {dst}")
+        if expect_ino is not None and st.st_ino != expect_ino:
+            raise ConflictError(f"El original ya no es el del escaneo (otro inode): {src}")
+        parent = dst.parent
+        try:
+            pst = os.lstat(parent)
+        except FileNotFoundError as e:
+            raise OperationRefusedError(f"La carpeta de destino no existe: {parent}") from e
+        if stat.S_ISLNK(pst.st_mode) or not stat.S_ISDIR(pst.st_mode):
+            raise OperationRefusedError(f"La carpeta de destino no es una carpeta: {parent}")
+        if os.path.lexists(dst):
+            raise ConflictError(f"La ruta ya está ocupada; no se sobrescribe: {dst}")
+        try:
+            os.rename(src, dst)
+        except OSError as e:
+            if e.errno == errno.EXDEV:
+                raise CrossDeviceError(
+                    f"Mover {src} cambiaría de disco o de share; no se copia nunca"
+                ) from e
+            raise
+        after = os.lstat(dst)
+        if after.st_ino != st.st_ino or after.st_size != st.st_size or os.path.lexists(src):
+            raise ConflictError(f"El fichero movido no coincide con el original: {dst}")
+        return OpResult("rename_source", str(dst), OpStatus.DONE, target=str(src),
+                        size=st.st_size)  # fmt: skip
+
+    def rmdir_empty_source(self, path: Path | str) -> OpResult:
+        self._require_reorganize()
+        p, _root = self.check_source_path(path, "La carpeta")
+        try:
+            st = os.lstat(p)
+        except FileNotFoundError:
+            return OpResult("rmdir_empty_source", str(p), OpStatus.GONE)
+        if stat.S_ISLNK(st.st_mode) or not stat.S_ISDIR(st.st_mode):
+            raise ConflictError(f"No es una carpeta; se conserva: {p}")
+        try:
+            os.rmdir(p)
+        except OSError as e:
+            raise ConflictError(f"La carpeta no está vacía; se conserva: {p}") from e
+        return OpResult("rmdir_empty_source", str(p), OpStatus.DONE)
 
     # ------------------------------------------------------------------ internos
 

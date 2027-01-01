@@ -7,6 +7,7 @@ export type Run = {
   plan_id: number | null;
   plan_hash: string | null;
   mode: "apply" | "undo";
+  kind?: "links" | "reorganize";
   started_at: string;
   finished_at: string | null;
   status: string;
@@ -59,6 +60,10 @@ const OP: Record<string, string> = {
   remove_own_symlink: "quitar enlace",
   remove_own_file: "quitar fichero",
   rmdir_own_empty: "quitar carpeta",
+  mkdir_source: "carpeta en el origen",
+  rename_source: "mover original",
+  relink_own_symlink: "reapuntar enlace",
+  rmdir_empty_source: "quitar carpeta vacía del origen",
 };
 
 export function errorText(e: unknown): string {
@@ -138,7 +143,7 @@ function RunDetail({ id }: { id: number }) {
         #{r.id} {title(r)} <span className="muted">· {STATUS[r.status] ?? r.status}</span>
       </h1>
       <p className="muted">
-        Destino <code>{r.dest_root ?? "—"}</code> · {r.started_at.slice(0, 19).replace("T", " ")}
+        {r.kind === "reorganize" ? "Origen" : "Destino"} <code>{r.dest_root ?? "—"}</code> · {r.started_at.slice(0, 19).replace("T", " ")}
         {r.finished_at ? ` → ${r.finished_at.slice(11, 19)}` : ""} · {r.author}
         {r.plan_id ? (
           <>
@@ -207,6 +212,7 @@ function OpsList({ runId, state }: { runId: number; state: string | null }) {
               <td>{OP[o.op] ?? o.op}</td>
               <td>
                 <code>{o.dst_path}</code>
+                {o.op === "rename_source" && o.src_path && <div className="muted">← {o.src_path}</div>}
                 {o.link_target && <div className="muted">→ {o.link_target}</div>}
               </td>
               <td className={o.state === "failed" ? "error" : ""}>{STATE[o.state]}</td>
@@ -225,6 +231,7 @@ function OpsList({ runId, state }: { runId: number; state: string | null }) {
 }
 
 function UndoBox({ run, onDone }: { run: Run; onDone: () => void }) {
+  const reorg = run.kind === "reorganize";
   const [prefix, setPrefix] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [confirm, setConfirm] = useState("");
@@ -263,31 +270,36 @@ function UndoBox({ run, onDone }: { run: Run; onDone: () => void }) {
     <div className="box">
       <h2>Deshacer</h2>
       <p className="muted">
-        Quita, en orden inverso, lo que creó esta ejecución y sigue igual. Primero se ve qué pasaría; nada se
-        toca hasta confirmar.
+        {reorg
+          ? "Devuelve cada original a la ruta que tenía y vuelve a apuntar los enlaces allí. Se deshace entera; lo que alguien haya movido después se conserva. Necesita seguir en modo reorganize."
+          : "Quita, en orden inverso, lo que creó esta ejecución y sigue igual."}{" "}
+        Primero se ve qué pasaría; nada se toca hasta confirmar.
       </p>
       <div className="row">
-        <label>
-          Solo esta carpeta (opcional){" "}
-          <input
-            value={prefix}
-            onChange={(e) => {
-              setPrefix(e.target.value);
-              setPreview(null);
-            }}
-            placeholder="Series/Nombre (año) [tmdbid-N]"
-            size={50}
-          />
-        </label>
+        {!reorg && (
+          <label>
+            Solo esta carpeta (opcional){" "}
+            <input
+              value={prefix}
+              onChange={(e) => {
+                setPrefix(e.target.value);
+                setPreview(null);
+              }}
+              placeholder="Series/Nombre (año) [tmdbid-N]"
+              size={50}
+            />
+          </label>
+        )}
         <button type="button" onClick={() => void check()}>
-          Ver qué se quitaría
+          {reorg ? "Ver qué volvería a su sitio" : "Ver qué se quitaría"}
         </button>
       </div>
       {preview && (
         <>
           <p>
-            Se quitarían <strong>{formatCount(preview.remove)}</strong> entradas · {formatCount(preview.gone)} ya no
-            están · {formatCount(preview.keep)} se conservan
+            {reorg ? "Volverían a su sitio" : "Se quitarían"} <strong>{formatCount(preview.remove)}</strong>{" "}
+            {reorg ? "ficheros" : "entradas"} · {formatCount(preview.gone)} ya no están ·{" "}
+            {formatCount(preview.keep)} se conservan
           </p>
           {preview.kept.length > 0 && (
             <details>

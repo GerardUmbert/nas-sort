@@ -9,7 +9,6 @@ import os
 from dataclasses import replace
 from typing import Any
 
-from nassort.config import Mode
 from nassort.db import Database
 from nassort.db.journal import OpRecord, now_iso
 from nassort.fsguard.errors import FsGuardError
@@ -201,7 +200,7 @@ class LinksService:
     # ------------------------------------------------------------------ reparar
 
     def repair(self, items: list[dict[str, Any]], *, author: Author = Author.USER) -> dict:
-        if self.execution.config.mode is not Mode.WRITE:
+        if not self.execution.config.mode.writes:
             raise PreflightError(
                 {"checks": [{"level": "error", "ok": False,
                              "message": "nas-sort está en modo solo lectura"}]}

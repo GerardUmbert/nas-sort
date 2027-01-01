@@ -19,6 +19,7 @@ from nassort.services.links import LinksService
 from nassort.services.mediainfo import MediaInfoService
 from nassort.services.plans import PlansService
 from nassort.services.proposals import ProposalsService
+from nassort.services.reorganize import ReorganizeService
 from nassort.services.roots import RootsService
 from nassort.services.scan import ScanService
 from nassort.services.settings import SettingsService
@@ -43,6 +44,7 @@ class Services:
     execution: ExecutionService
     links: LinksService
     media: MediaInfoService
+    reorganize: ReorganizeService
     startup_warnings: list[str] = field(default_factory=list)
 
 
@@ -70,6 +72,7 @@ def build_services(
         db, config, roots, settings, plans, jobs, **({"sleep": sleep} if sleep else {})
     )
     links = LinksService(db, execution, roots, jobs)
+    reorganize = ReorganizeService(db, config, roots, settings, execution, jobs)
     jobs.register("scan", Category.READ, scans.run_job)
     jobs.register("inventory", Category.READ, inventory.run_job)
     jobs.register("analyze", Category.READ, groups.run_job)
@@ -83,6 +86,8 @@ def build_services(
     jobs.register("repair", Category.DISK_WRITE, links.run_repair)
     jobs.register("link_check", Category.READ, links.run_check)
     jobs.register("probe", Category.READ, media.run_probe)
+    jobs.register("reorganize", Category.DISK_WRITE, reorganize.run_reorganize)
+    jobs.register("reorganize_undo", Category.DISK_WRITE, reorganize.run_undo)
 
     def analyze_later(root_id: int) -> None:
         jobs.submit("analyze", {"root_id": root_id}, author=Author.AUTO.value)
@@ -99,7 +104,7 @@ def build_services(
     groups.after_analyze = identify_later
     svc = Services(
         config, db, jobs, roots, settings, status, scans, inventory, explorer, groups, identify,
-        proposals, plans, execution, links, media, warnings,
+        proposals, plans, execution, links, media, reorganize, warnings,
     )  # fmt: skip
     # Antes de aceptar trabajos: cerrar lo que una caída dejó a medias (D-039).
     rec = execution.recover()

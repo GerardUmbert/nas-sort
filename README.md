@@ -47,7 +47,7 @@ analiza su vídeo.
 | Ruta en el contenedor | Ruta en el host | Modo | Notas |
 |---|---|---|---|
 | `/config` | `/mnt/cache/appdata/nas-sort` | rw | En el pool, **nunca** `/mnt/user/appdata`: SQLite y FUSE no se llevan bien |
-| `/mnt/user/media` | `/mnt/user/media` | **ro** | Los originales. Siempre en solo lectura y en la **misma ruta** que en el host |
+| `/mnt/user/media` | `/mnt/user/media` | **ro** | Los originales. En solo lectura (salvo para [reorganizarlos](#reorganizar-los-originales)) y en la **misma ruta** que en el host |
 | `/dest` | `/mnt/cache/nas-sort` | rw | La librería ordenada |
 
 5. **En Jellyfin**:
@@ -88,6 +88,9 @@ analiza su vídeo.
 - **Escritura:** para aplicar planes, cambia a `NASSORT_MODE=write`.
 - **Comprobación:** aunque estés en modo `write`, nas-sort **se niega a aplicar** si detecta que los
   originales están montados con escritura.
+- **Reorganizar originales:** `NASSORT_MODE=reorganize`, con los originales montados en `rw`. Es el
+  único modo que puede mover tus ficheros reales. Mira
+  [Reorganizar los originales](#reorganizar-los-originales).
 
 ### Calidad y versiones
 
@@ -127,6 +130,44 @@ analiza su vídeo.
    nas-sort, y propone el fichero nuevo a partir del último escaneo. Comprobar puede despertar los
    discos. Reparar es una ejecución más, y también se puede deshacer.
 
+### Reorganizar los originales
+
+Cuando la librería de enlaces ya está como quieres, puedes ordenar también los ficheros **reales**
+con la misma estructura. nas-sort mueve cada original a la ruta de su enlace, dentro de la misma
+carpeta de origen, y vuelve a apuntar el enlace allí. Jellyfin sigue usando la librería de
+enlaces y no nota nada.
+
+- **Cómo mueve:** solo con `rename` dentro de la misma raíz de origen. En Unraid, dentro de un
+  mismo share, eso no copia datos: cada fichero se queda en su disco.
+  - Nunca copia ni sobrescribe.
+  - Si un movimiento cambiaría de disco o de share (`EXDEV`), se para sin copiar nada.
+  - Antes de mover cada fichero comprueba que sigue siendo el del escaneo.
+- **Adónde:** a `<origen>/<subcarpeta>/<ruta del enlace>`. La subcarpeta es `Organizado` por
+  defecto, y puede quedar vacía para usar la raíz. Lo que no tiene enlace (extras, ficheros sin
+  identificar) se queda donde está. Las carpetas que quedan vacías se quitan, si quieres.
+- **Lo que se conserva:** la BD sigue a los ficheros, así que se conservan los grupos, los
+  episodios y las identificaciones. No hace falta volver a escanear.
+
+Pasos:
+
+1. **Para el contenedor.** En Unraid, edita el contenedor:
+   - Cambia la ruta de los originales de `ro` a `rw` (*Access Mode: Read/Write*).
+   - Pon `NASSORT_MODE=reorganize`.
+   - No crees otra plantilla: edita la misma (`my-nas-sort.xml`, una sola con ese `<Name>`).
+2. En *Reorganizar originales*, elige el origen, la subcarpeta y, si quieres empezar por poco, una
+   sola carpeta de la librería (por ejemplo `Series/Nombre (año) [tmdbid-N]`). Pulsa
+   *Calcular plan*: no mueve nada.
+3. Revisa las operaciones y los conflictos. Si algo ya ocupa un destino o dos ficheros irían al
+   mismo sitio, el plan queda bloqueado.
+4. Pulsa *Comprobar antes de mover* y escribe el número de ficheros para confirmar.
+5. En *Ejecuciones* puedes **deshacerlo**: cada fichero vuelve a su ruta y cada enlace a apuntar
+   allí. Solo vuelve lo que sigue como se dejó.
+6. **Al terminar, vuelve a `ro` y `NASSORT_MODE=readonly`** (o `write`).
+
+> **Ojo:** cualquier otro programa que use las rutas antiguas deja de encontrar esos ficheros:
+> otro Jellyfin o Plex que indexe los originales, Sonarr o Radarr, o un cliente de torrents que
+> todavía los esté compartiendo. Páralos o actualízalos antes.
+
 ### Servidor MCP (para una IA)
 
 Un agente de IA compatible con MCP puede manejar nas-sort por ti, con los permisos que le des en
@@ -137,6 +178,7 @@ Un agente de IA compatible con MCP puede manejar nas-sort por ti, con los permis
 | Solo el token | Leer todo, proponer (identificar, asignar episodios, renombrar, unir o separar grupos) y generar planes sin aplicarlos. |
 | + *Permitir al agente lanzar análisis y decidir propuestas* | Escanear, agrupar, identificar, analizar la calidad, comprobar enlaces, aceptar o rechazar propuestas y cancelar trabajos. Solo lee los originales. |
 | + *Permitir al agente aplicar, deshacer y reparar* | Aplicar planes, deshacer ejecuciones y reparar enlaces en el destino. Necesita el modo escritura, pasa por el mismo preflight y tiene que confirmar el número de operaciones, igual que tú en la interfaz. |
+| + *Permitir al agente mover los ficheros originales* | Aplicar y deshacer [reorganizaciones de los originales](#reorganizar-los-originales). Necesita el modo `reorganize` y confirmar el número de ficheros. Calcular y revisar el plan no necesita este permiso. |
 
 El agente nunca puede cambiar ajustes, el modo ni el token. Todo lo que hace queda con autor
 `ai`, y en *Ejecuciones* ves y puedes deshacer lo que haya aplicado. Si cambias un permiso,

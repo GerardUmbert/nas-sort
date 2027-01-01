@@ -95,6 +95,11 @@ main {
   color: #78350f;
 }
 
+.mode-reorganize {
+  background: #fecaca;
+  color: #7f1d1d;
+}
+
 .warn {
   background: #fee2e2;
   color: #991b1b;

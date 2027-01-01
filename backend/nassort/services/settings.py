@@ -45,6 +45,7 @@ SETTINGS: dict[str, Setting] = {
     # D-046: lo que un agente puede hacer por MCP además de leer y proponer.
     "mcp_allow_jobs": Setting(False, flag),
     "mcp_allow_apply": Setting(False, flag),
+    "mcp_allow_reorganize": Setting(False, flag),  # D-047: mover los originales
     "apply_pause_ms": Setting(0, int, minimum=0, maximum=5000),
 }
 
