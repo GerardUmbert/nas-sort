@@ -61,3 +61,6 @@ Estados: `propuesta` · `aceptada` · `reemplazada por D-XXX` · `retirada`
 | D-040 | 2027-01-01 | `ffprobe` bajo demanda (serie u origen), sin shell ni transacción abierta, en caché por tamaño y mtime | aceptada | add-version-merging |
 | D-041 | 2027-01-01 | Etiqueta de calidad por resolución con anchura para panorámicos; mejor versión = más resolución y luego más tasa de bits | aceptada | add-version-merging |
 | D-042 | 2027-01-01 | Layout `versions` solo dentro de una misma identificación, con `SxxEyy - <etiqueta>` sin colisiones | aceptada | add-version-merging |
+| D-043 | 2027-01-01 | MCP propio (JSON-RPC 2.0 por `POST /mcp`, sin sesiones ni dependencias nuevas); el paquete solo importa servicios | aceptada | add-mcp-server |
+| D-044 | 2027-01-01 | MCP con token Bearer obligatorio; sin `mcp_token` está apagado; `Origin` de otro host rechazado | aceptada | add-mcp-server |
+| D-045 | 2027-01-01 | Lista cerrada de herramientas: leer y proponer (autor `ai`, pendiente); aceptar lo hace el usuario con autor `user` | aceptada | add-mcp-server |

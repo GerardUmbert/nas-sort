@@ -1,4 +1,8 @@
-"""Propuestas pendientes de decisión humana (D-033; las de la IA llegan en la fase 7)."""
+"""Propuestas pendientes de decisión humana (D-033; las de la IA por MCP: D-021, D-043).
+
+Crear una propuesta solo escribe una fila en `proposals`. Lo que propone no se aplica hasta que
+el usuario la acepta, y entonces queda con autor `user`.
+"""
 
 from __future__ import annotations
 
@@ -9,16 +13,106 @@ from nassort.db import Database
 from nassort.db.journal import now_iso
 from nassort.services import Author
 from nassort.services.errors import ConflictError, InvalidInputError, NotFoundError
+from nassort.services.groups import GroupsService
 from nassort.services.identify import IdentifyService
 
-KINDS = ("identification",)
+KINDS = ("identification", "mapping", "group_edit")
 STATUSES = ("pending", "accepted", "rejected")
+GROUP_EDIT_FIELDS = ("label", "variant_label", "status", "merge_into", "split_files")
+MAX_REASON = 2000
 
 
 class ProposalsService:
-    def __init__(self, db: Database, identify: IdentifyService) -> None:
+    def __init__(self, db: Database, identify: IdentifyService, groups: GroupsService) -> None:
         self.db = db
         self.identify = identify
+        self.groups = groups
+
+    # ------------------------------------------------------------------ crear (IA)
+
+    def _group_ids_exist(self, ids: list[int]) -> list[int]:
+        marks = ",".join("?" * len(ids))
+        found = self.db.library.readers.read(
+            lambda c: [r[0] for r in c.execute(f"SELECT id FROM groups WHERE id IN ({marks})", ids)]
+        )
+        missing = sorted(set(ids) - set(found))
+        if missing:
+            raise NotFoundError(f"Grupos no encontrados: {missing}")
+        return sorted(found)
+
+    def create(
+        self, kind: str, payload: dict[str, Any], *, author: Author = Author.AI
+    ) -> dict[str, Any]:
+        """Valida y guarda una propuesta. No cambia nada más."""
+        if author not in (Author.AI, Author.AUTO):
+            raise InvalidInputError("Las propuestas las crea una IA o una regla")
+        reason = str(payload.get("reason") or "").strip()[:MAX_REASON]
+        if kind == "identification":
+            ids = self._group_ids_exist([int(g) for g in payload.get("group_ids") or []] or [-1])
+            provider = payload.get("provider")
+            if provider not in ("tmdb", "tvdb"):
+                raise InvalidInputError("provider debe ser tmdb o tvdb")
+            pid = str(payload.get("provider_id") or "").strip()
+            if not pid:
+                raise InvalidInputError("Falta provider_id")
+            media_type = payload.get("media_type") or "series"
+            if media_type not in ("series", "movie"):
+                raise InvalidInputError("media_type debe ser series o movie")
+            g = self.groups.get(ids[0])
+            clean = {
+                "group_ids": ids, "label": g["label"], "media_type": media_type,
+                "year": g.get("year"), "ordering": payload.get("ordering") or None,
+                "candidates": [{"provider": provider, "provider_id": pid, "media_type": media_type,
+                                "title": payload.get("title") or "", "year": payload.get("year"),
+                                "score": None}],
+                "reason": reason,
+            }  # fmt: skip
+            target = f"group:{ids[0]}"
+        elif kind == "mapping":
+            fid = int(payload.get("file_id") or 0)
+            season, episode = payload.get("season"), payload.get("episode")
+            end = payload.get("episode_end")
+            if not isinstance(season, int) or not isinstance(episode, int) or season < 0:
+                raise InvalidInputError("season y episode deben ser enteros ≥ 0")
+            if end is not None and (not isinstance(end, int) or end < episode):
+                raise InvalidInputError("episode_end no válido")
+            row = self.db.library.readers.read(
+                lambda c: c.execute(
+                    "SELECT gf.group_id, f.relpath FROM group_files gf JOIN files f"
+                    " ON f.id = gf.file_id WHERE gf.file_id = ?",
+                    (fid,),
+                ).fetchone()
+            )
+            if row is None:
+                raise NotFoundError(f"El fichero {fid} no está en ningún grupo")
+            clean = {"file_id": fid, "group_id": row["group_id"], "relpath": row["relpath"],
+                     "season": season, "episode": episode, "episode_end": end,
+                     "reason": reason}  # fmt: skip
+            target = f"file:{fid}"
+        elif kind == "group_edit":
+            gid = int(payload.get("group_id") or 0)
+            self._group_ids_exist([gid])
+            changes = {k: payload[k] for k in GROUP_EDIT_FIELDS if payload.get(k) is not None}
+            if not changes:
+                raise InvalidInputError(f"Indica algún cambio: {', '.join(GROUP_EDIT_FIELDS)}")
+            if "merge_into" in changes:
+                self._group_ids_exist([int(changes["merge_into"])])
+            clean = {"group_id": gid, "changes": changes, "reason": reason}
+            target = f"group:{gid}"
+        else:
+            raise InvalidInputError(f"Tipo de propuesta no válido: {kind}")
+        body = json.dumps(clean, ensure_ascii=False)
+        ts = now_iso()
+        pid_ = self.db.library.writer.run(
+            lambda c: int(
+                c.execute(
+                    "INSERT INTO proposals(kind, target, payload_json, author, created_at)"
+                    " VALUES (?, ?, ?, ?, ?)",
+                    (kind, target, body, author.value, ts),
+                ).lastrowid
+            )
+        )
+        return self.get(pid_)
 
     def list(
         self,
@@ -84,8 +178,22 @@ class ProposalsService:
         p = self.get(proposal_id)
         if p["status"] != "pending":
             raise ConflictError("La propuesta ya estaba decidida")
+        # Primero el cambio y luego la marca: si el cambio falla, la propuesta sigue pendiente.
+        if p["kind"] == "mapping":
+            x = p["payload"]
+            result = self.identify.set_mapping(
+                x["file_id"], x["season"], x["episode"], x.get("episode_end"), Author.USER
+            )
+            self._decide(proposal_id, "accepted")
+            return {"proposal": self.get(proposal_id), "mapping": result}
+        if p["kind"] == "group_edit":
+            x = p["payload"]
+            group = self.groups.update(x["group_id"], x["changes"], Author.USER)
+            self._decide(proposal_id, "accepted")
+            return {"proposal": self.get(proposal_id), "group": group}
         if p["kind"] != "identification":
             raise InvalidInputError(f"Tipo de propuesta no admitido: {p['kind']}")
+        ordering = ordering or p["payload"].get("ordering")
         cands = p["payload"].get("candidates") or []
         if not 0 <= choice < len(cands):
             raise InvalidInputError("Candidato no válido")

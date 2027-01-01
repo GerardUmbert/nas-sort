@@ -15,7 +15,7 @@ const LABELS: Record<string, string> = {
   tvdb_pin: "PIN de suscriptor de TheTVDB (opcional)",
   jellyfin_url: "URL de Jellyfin (solo lectura)",
   jellyfin_api_key: "Token de Jellyfin (clave de API o token de sesión de un usuario)",
-  mcp_token: "Token del servidor MCP",
+  mcp_token: "Token del servidor MCP en /mcp (vacío = apagado; la IA solo lee y propone)",
   apply_pause_ms: "Pausa entre operaciones al aplicar (ms)",
 };
 

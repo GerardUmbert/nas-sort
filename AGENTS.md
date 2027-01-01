@@ -25,8 +25,9 @@ symlinks a los originales y subtítulos/NFO como ficheros pequeños.
 3. Ningún código fuera de `backend/nassort/fsguard/` puede escribir, borrar, renombrar ni enlazar
    ficheros fuera de `/config`. Si una tarea parece necesitarlo, se amplía el FS Guard con su spec.
 4. El FS Guard no tiene ni tendrá `rename`, `move` ni borrado genérico sin una decisión nueva.
-5. El servidor MCP (D-021) solo lee y crea propuestas. Nunca aplica ni deshace planes ni escribe en
-   disco.
+5. El servidor MCP (D-021, D-045) solo lee y crea propuestas. Nunca aplica ni deshace planes ni
+   escribe en disco. `nassort/mcp/` solo importa servicios (lo comprueba el test de capas), y
+   cualquier herramienta nueva es de lectura o de propuesta.
 6. Nunca registrar, exportar ni devolver claves de API.
 
 ## Base de datos (evitar bloqueos)

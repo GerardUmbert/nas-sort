@@ -127,6 +127,33 @@ analiza su vídeo.
    nas-sort, y propone el fichero nuevo a partir del último escaneo. Comprobar puede despertar los
    discos. Reparar es una ejecución más, y también se puede deshacer.
 
+### Servidor MCP (para una IA)
+
+Un asistente de IA compatible con MCP puede leer lo que ha detectado nas-sort y proponer cambios:
+identificar una serie, asignar un vídeo a un episodio, renombrar, unir o separar grupos, o generar
+un plan borrador. **No puede aplicar nada**: no hay herramientas para aplicar, deshacer, reparar,
+escanear ni cambiar ajustes. Sus propuestas aparecen en *Propuestas* con el motivo, y solo cambian
+algo cuando las aceptas.
+
+1. En *Ajustes*, pon un token MCP largo y aleatorio (por ejemplo, el resultado de
+   `openssl rand -hex 32`). Mientras esté vacío, el MCP está apagado.
+2. Configura tu cliente MCP con transporte HTTP:
+
+   ```json
+   {
+     "mcpServers": {
+       "nas-sort": {
+         "type": "http",
+         "url": "http://<ip-del-nas>:8737/mcp",
+         "headers": { "Authorization": "Bearer <tu-token>" }
+       }
+     }
+   }
+   ```
+
+   A través de Tailscale, usa la URL de Tailscale del contenedor con `/mcp` al final.
+3. Para apagarlo, borra el token.
+
 ## Desarrollo
 
 Reglas para personas e IAs: [AGENTS.md](AGENTS.md). La más importante: **nunca probar contra

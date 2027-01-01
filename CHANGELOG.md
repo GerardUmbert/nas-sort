@@ -17,6 +17,9 @@ como notas de la GitHub Release.
   episodio.
 - Layout `versions`: las variantes de una misma obra se muestran en Jellyfin como versiones
   (`SxxEyy - 1080p`).
+- Servidor MCP en `/mcp` con token: una IA puede leer la librería y proponer identificaciones,
+  episodios, correcciones de grupos y planes borrador. No puede aplicar nada; las propuestas
+  esperan a que las aceptes en la pantalla de propuestas.
 
 ## [0.1.0]
 

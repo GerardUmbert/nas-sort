@@ -63,7 +63,7 @@ def build_services(
     explorer = ExplorerService(db)
     groups = GroupsService(db)
     identify = IdentifyService(db, settings, jobs, transport_factory=transport_factory, sleep=sleep)
-    proposals = ProposalsService(db, identify)
+    proposals = ProposalsService(db, identify, groups)
     media = MediaInfoService(db, settings, **({"sleep": sleep} if sleep else {}))
     plans = PlansService(db, quality=media.labels)
     execution = ExecutionService(

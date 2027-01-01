@@ -30,5 +30,13 @@ def test_routers_sin_acceso_directo_a_bd_ni_disco():
     assert _bad((PACKAGE / "api").glob("*.py"), forbidden) == {}
 
 
+def test_mcp_solo_usa_servicios():
+    """D-021/D-043: el MCP no tiene acceso a la BD, al disco ni a procesos; solo a servicios."""
+    forbidden = ("nassort.db", "nassort.fsguard", "sqlite3", "os", "shutil", "subprocess",
+                 "pathlib", "fastapi", "starlette")  # fmt: skip
+    paths = list((PACKAGE / "mcp").glob("*.py"))
+    assert paths and _bad(paths, forbidden) == {}
+
+
 def test_servicios_independientes_de_http():
     assert _bad((PACKAGE / "services").glob("*.py"), ("fastapi", "starlette")) == {}
