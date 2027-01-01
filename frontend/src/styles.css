@@ -265,3 +265,14 @@ button:disabled {
   overflow: hidden;
   clip: rect(0 0 0 0);
 }
+
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}

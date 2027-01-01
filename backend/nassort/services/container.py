@@ -14,6 +14,7 @@ from nassort.services.explorer import ExplorerService
 from nassort.services.groups import GroupsService
 from nassort.services.identify import IdentifyService, TransportFactory
 from nassort.services.inventory import InventoryService
+from nassort.services.plans import PlansService
 from nassort.services.proposals import ProposalsService
 from nassort.services.roots import RootsService
 from nassort.services.scan import ScanService
@@ -35,6 +36,7 @@ class Services:
     groups: GroupsService
     identify: IdentifyService
     proposals: ProposalsService
+    plans: PlansService
     startup_warnings: list[str] = field(default_factory=list)
 
 
@@ -56,6 +58,7 @@ def build_services(
     groups = GroupsService(db)
     identify = IdentifyService(db, settings, jobs, transport_factory=transport_factory, sleep=sleep)
     proposals = ProposalsService(db, identify)
+    plans = PlansService(db)
     jobs.register("scan", Category.READ, scans.run_job)
     jobs.register("inventory", Category.READ, inventory.run_job)
     jobs.register("analyze", Category.READ, groups.run_job)
@@ -63,6 +66,7 @@ def build_services(
     jobs.register("catalog", Category.READ, identify.run_catalog)
     jobs.register("jellyfin_import", Category.READ, identify.run_jellyfin_import)
     jobs.register("jellyfin_sync", Category.READ, identify.run_jellyfin_sync)
+    jobs.register("plan", Category.READ, plans.run_job)
 
     def analyze_later(root_id: int) -> None:
         jobs.submit("analyze", {"root_id": root_id}, author=Author.AUTO.value)
@@ -79,7 +83,7 @@ def build_services(
     groups.after_analyze = identify_later
     svc = Services(
         config, db, jobs, roots, settings, status, scans, inventory, explorer, groups, identify,
-        proposals, warnings,
+        proposals, plans, warnings,
     )  # fmt: skip
     ensure_default_roots(svc)
     # Si cambió la versión del parser (o hay ficheros sin analizar), se reanaliza.

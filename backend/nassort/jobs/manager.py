@@ -227,6 +227,7 @@ class JobManager:
 
     def _run(self, p: _Pending) -> None:
         status, error = JobStatus.DONE, None
+        ctx: JobContext | None = None
         try:
             ts = now_iso()
             self.db.library.writer.run(
@@ -248,20 +249,23 @@ class JobManager:
             with self._lock:
                 self._running[p.kind.category] -= 1
                 self._active.pop(p.job_id, None)
-            self._finish(p.job_id, status, error)
+            self._finish(p.job_id, status, error, ctx.message if ctx else None)
             self._pump()
 
-    def _finish(self, job_id: int, status: JobStatus, error: str | None) -> None:
+    def _finish(
+        self, job_id: int, status: JobStatus, error: str | None, message: str | None = None
+    ) -> None:
         ts = now_iso()
         progress_sql = ", progress = 1" if status is JobStatus.DONE else ""
+        # El último mensaje de progreso se guarda siempre (el guardado periódico puede saltarlo).
         self.db.library.writer.run(
             lambda c: c.execute(
-                f"UPDATE jobs SET status = ?, finished_at = ?, error = ?{progress_sql}"
-                " WHERE id = ?",
-                (status.value, ts, error, job_id),
+                "UPDATE jobs SET status = ?, finished_at = ?, error = ?,"
+                f" message = coalesce(?, message){progress_sql} WHERE id = ?",
+                (status.value, ts, error, message, job_id),
             )
         )
-        self._emit(job_id, status, 1.0 if status is JobStatus.DONE else None, error)
+        self._emit(job_id, status, 1.0 if status is JobStatus.DONE else None, error or message)
 
     def _persist_progress(self, job_id: int, value: float, message: str | None) -> None:
         # Sin esperar: el progreso no debe frenar al trabajo.

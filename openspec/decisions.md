@@ -52,3 +52,6 @@ Estados: `propuesta` · `aceptada` · `reemplazada por D-XXX` · `retirada`
 | D-031 | 2027-01-01 | Las variantes hermanas comparten identificación; el catálogo de episodios vive en `library.db` | aceptada | add-metadata-identification |
 | D-032 | 2027-01-01 | Orden de episodios por serie (emisión, DVD, absoluto, grupo de TMDB); mapeo por número, absoluto y título; el manual nunca se pisa | aceptada | add-metadata-identification |
 | D-033 | 2027-01-01 | Por debajo del umbral o sin margen, propuesta para revisar en vez de identificación | aceptada | add-metadata-identification |
+| D-034 | 2027-01-01 | Nombres al estilo Jellyfin con `[tmdbid-N]`/`[tvdbid-N]` en la carpeta; sufijo de variante solo si hay más de una | aceptada | add-organization-plan |
+| D-035 | 2027-01-01 | Saneado de nombres y límites por bytes (255 por nombre, 4096 por ruta) | aceptada | add-organization-plan |
+| D-036 | 2027-01-01 | Plan determinista con hash; las colisiones bloquean el plan | aceptada | add-organization-plan |

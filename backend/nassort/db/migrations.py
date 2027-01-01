@@ -265,6 +265,14 @@ LIBRARY: list[Step] = [
         "CREATE INDEX mappings_group ON mappings(group_id, season, episode)",
         "CREATE INDEX proposals_target ON proposals(kind, target, status)",
     ],
+    # 5: plan de organización (add-organization-plan, D-034..D-036)
+    [
+        "ALTER TABLE plans ADD COLUMN dest_root_id INTEGER REFERENCES roots(id)",
+        "ALTER TABLE plans ADD COLUMN scope_json TEXT",
+        "ALTER TABLE plans ADD COLUMN warnings_json TEXT",
+        "ALTER TABLE plan_ops ADD COLUMN warning TEXT",
+        "CREATE INDEX plan_ops_conflict ON plan_ops(plan_id, conflict, seq)",
+    ],
 ]
 
 JOURNAL: list[Step] = [

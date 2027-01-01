@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Status } from "./api";
 import { useActiveJobs, useApi } from "./hooks";
 import { SourcesPage } from "./pages/Sources";
+import { PlanPage } from "./pages/Plan";
 import { ProposalsPage } from "./pages/Proposals";
 import { SeriesPage } from "./pages/Series";
 import { SettingsPage } from "./pages/Settings";
@@ -12,7 +13,7 @@ export const ROUTES: Route[] = [
   { id: "fuentes", label: "Fuentes", ready: true },
   { id: "series", label: "Series", ready: true },
   { id: "propuestas", label: "Propuestas", ready: true },
-  { id: "plan", label: "Plan", ready: false },
+  { id: "plan", label: "Plan", ready: true },
   { id: "ejecuciones", label: "Ejecuciones", ready: false },
   { id: "enlaces", label: "Salud de enlaces", ready: false },
   { id: "ajustes", label: "Ajustes", ready: true },
@@ -94,6 +95,8 @@ function Page({ route, args, onChange }: { route: string; args: string[]; onChan
       return <SeriesPage args={args} />;
     case "propuestas":
       return <ProposalsPage />;
+    case "plan":
+      return <PlanPage args={args} />;
     case "ajustes":
       return <SettingsPage />;
     default: {

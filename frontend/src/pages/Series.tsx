@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, formatBytes, formatCount, qs } from "../api";
-import { useApi } from "../hooks";
+import { useApi, waitForJob } from "../hooks";
 import { IdentificationPanel, MatrixView } from "./Identification";
 
 export type GroupStats = {
@@ -266,6 +266,28 @@ function GroupDetailView({ id }: { id: number }) {
         ident={g.identification}
         onChange={group.reload}
       />
+      {g.identification && (
+        <div className="row">
+          <button
+            type="button"
+            onClick={async () => {
+              setMsg("Calculando el plan…");
+              try {
+                const ids = [g.id, ...g.siblings.map((s) => s.id)];
+                const r = await api.post<{ job_id: number }>("/api/plans", { group_ids: ids });
+                const job = await waitForJob(r.job_id);
+                if (job.status !== "done") return setMsg(job.error ?? job.status);
+                const plans = await api.get<{ id: number }[]>("/api/plans?limit=1");
+                window.location.hash = `#/plan/${plans[0].id}`;
+              } catch (e) {
+                setMsg((e as Error).message);
+              }
+            }}
+          >
+            Plan solo de esta serie (con sus variantes)
+          </button>
+        </div>
+      )}
       {g.identification && g.media_type === "series" && (
         <MatrixView
           key={`m-${g.identification.provider_id}-${g.identification.ordering}-${g.identification.decided_at}`}
