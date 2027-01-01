@@ -314,6 +314,9 @@ def test_escaneo_de_200k_sin_bloqueos(svc, tmp_path):
         t.join()
     assert not errors
     assert stats.added == n
-    assert svc.db.library.writer.metrics()["txn_ms_max"] < 250
+    # Mismo límite que test_stress_db: 250 ms en local, con margen en los runners del CI.
+    txn_ms = svc.db.library.writer.metrics()["txn_ms_max"]
+    limit = float(os.environ.get("NASSORT_STRESS_TXN_MS", "250"))
+    assert txn_ms < limit, f"transacción de {txn_ms} ms"
     reads.sort()
     print(f"\nlecturas={len(reads)} p99={reads[int(len(reads) * 0.99)]:.1f}ms")
