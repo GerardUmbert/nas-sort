@@ -84,6 +84,58 @@ Series/
 Los especiales con decimales (`12.5`) van a la temporada 0, pero sin número: asígnalos en la
 matriz de episodios, porque el especial 12 del catálogo casi nunca es el 12.5.
 
+## Bibliotecas
+
+Sin más, las series van a `Series/` y las películas a `Movies/`. En
+[*Ajustes → Organización*](ajustes.md#organizacion) puedes repartirlas en más carpetas, todas
+dentro de la misma raíz de destino, para tener en Jellyfin una biblioteca por carpeta:
+
+```text
+/dest/
+  Series/        → biblioteca de series
+  Anime/         → biblioteca de series
+  Movies/        → biblioteca de películas
+  Movies 4K/     → biblioteca de películas
+```
+
+Cada variante va a la carpeta de la primera regla que encaja. Con el layout *versions*, solo se
+juntan como versiones las variantes que acaban en la misma biblioteca: una película con una
+variante 4K y otra 1080p, y una regla *Movies 4K*, queda con una carpeta en cada biblioteca.
+
+Cambiar las reglas no mueve nada de lo que ya está aplicado: el próximo plan usa las nuevas. Para
+pasar una librería aplicada a las bibliotecas nuevas, deshaz la ejecución y aplica el plan nuevo.
+
+## Calificación por edades y perfiles infantiles
+
+nas-sort no decide qué es infantil. Escribe la calificación por edades de cada obra en su
+`tvshow.nfo` o `movie.nfo`, y el control parental de Jellyfin hace el resto:
+
+```xml
+<tvshow>
+  <title>Bola de Drac Z</title>
+  <year>1989</year>
+  <mpaa>ES-7</mpaa>
+  …
+```
+
+- Se usa la calificación del país de *Ajustes → Organización* (España por defecto). Si la obra no
+  tiene, la de EE. UU. (`US-TV-Y7`, `US-PG-13`). Si tampoco hay, el NFO no lleva ninguna.
+- El prefijo del país hace que Jellyfin la busque en la tabla de ese país. Los valores con barra,
+  como `A/i`, van tal cual porque Jellyfin no lee prefijos en ellos.
+- El género nunca cuenta: un anime *Animation* calificado `TV-14` se queda en `TV-14`.
+- La calificación viene de TMDB o TheTVDB. Las obras identificadas antes de esta versión no la
+  tienen hasta que pulsas *Descargar géneros y calificaciones* en *Ajustes → Organización*.
+
+En Jellyfin:
+
+1. En cada biblioteca, deja el lector de metadatos *Nfo* activado y en primer lugar.
+2. En el perfil de cada niño (*Panel de control → Usuarios → Control parental*), elige la
+   calificación máxima y marca *bloquear los elementos sin calificación o con una que no se
+   reconoce* para series y películas.
+
+Así lo que no tiene calificación no aparece en el perfil infantil. Es a propósito: es mejor que
+falte una serie a que aparezca un anime para adultos.
+
 ## Nombres
 
 - Se sustituyen los caracteres que no admiten Windows, SMB o Jellyfin: `< > : " / \ | ? *`.

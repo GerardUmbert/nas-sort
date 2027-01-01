@@ -99,6 +99,7 @@ erDiagram
 | `catalog_series`, `catalog_episodes` | Catálogo de episodios del proveedor |
 | `mappings` | Fichero → temporada, episodio (y episodio final), método, confianza, autor |
 | `media_info` | Calidad medida por `ffprobe` |
+| `work_info` | Géneros, idioma original, anime y calificaciones por país de cada obra (proveedor, id y tipo), para las bibliotecas y el `<mpaa>` del NFO |
 | `jellyfin_items` | Pistas importadas de Jellyfin |
 | `proposals` | Propuestas: tipo, objetivo, contenido, autor, estado, quién decidió |
 | `plans`, `plan_ops` | Planes y sus operaciones |

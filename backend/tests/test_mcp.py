@@ -25,7 +25,7 @@ READ_TOOLS = {
     "get_versions", "list_unassigned_files", "search_metadata", "list_proposals", "list_plans",
     "get_plan", "get_plan_ops", "list_runs", "get_run_ops", "get_link_health", "get_job",
     "list_jobs", "preflight_plan", "undo_preview", "list_reorganizations", "get_reorganization",
-    "get_reorganization_ops", "reorganization_preflight",
+    "get_reorganization_ops", "reorganization_preflight", "get_libraries",
 }  # fmt: skip
 PROPOSE_TOOLS = {
     "propose_identification", "propose_mapping", "propose_group_change", "draft_plan",

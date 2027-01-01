@@ -139,6 +139,7 @@ def _get_series(s: Services, a: dict[str, Any]) -> Any:
     gid = _req_int(a, "group_id")
     out = s.groups.get(gid)
     out["identification"] = s.identify.identification(gid)
+    out["library"] = s.libraries.library_of(gid)
     return out
 
 
@@ -168,6 +169,10 @@ def _proposals(s: Services, a: dict[str, Any]) -> Any:
         status=_str(a, "status", 20), kind=_str(a, "kind", 40),
         after_id=_int(a, "after_id", 0) or 0, limit=_int(a, "limit", 100, 1, 500) or 100,
     )  # fmt: skip
+
+
+def _libraries(s: Services, a: dict[str, Any]) -> Any:
+    return {**s.libraries.get(), "preview": s.libraries.preview()}
 
 
 def _plans(s: Services, a: dict[str, Any]) -> Any:
@@ -470,6 +475,13 @@ TOOLS: tuple[Tool, ...] = (
             }
         ),
         _proposals,
+    ),
+    Tool(
+        "get_libraries",
+        "Bibliotecas de destino: reglas, país de la calificación y cuántas obras van a cada una."
+        " Las reglas solo las cambia el usuario.",
+        _obj({}),
+        _libraries,
     ),
     Tool("list_plans", "Planes generados.", _obj({"limit": INT}), _plans),
     Tool(

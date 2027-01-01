@@ -17,6 +17,7 @@ from nassort.db.journal import now_iso
 from nassort.jobs import JobContext
 from nassort.services import Author
 from nassort.services.errors import InvalidInputError, NotFoundError
+from nassort.services.libraries import LibrariesService
 from nassort.services.planner import PlanFile, PlanGroup, build_plan, export_sh
 
 BATCH = 1000
@@ -32,10 +33,14 @@ LAYOUTS = ("split", "versions")
 
 class PlansService:
     def __init__(
-        self, db: Database, quality: Callable[[list[int]], dict[int, str]] | None = None
+        self,
+        db: Database,
+        quality: Callable[[list[int]], dict[int, str]] | None = None,
+        libraries: LibrariesService | None = None,
     ) -> None:
         self.db = db
         self.quality = quality  # etiquetas de calidad por file_id (media_info), si las hay
+        self.libraries = libraries  # carpeta y calificación de cada grupo (D-058, D-061)
 
     # ------------------------------------------------------------------ entrada
 
@@ -147,6 +152,12 @@ class PlansService:
             raise InvalidInputError(
                 "No hay series identificadas en el alcance elegido: identifícalas primero"
             )
+        if self.libraries is not None:
+            ids = [g.group_id for g in groups]
+            folders, ratings = self.libraries.assign(ids), self.libraries.ratings(ids)
+            for g in groups:
+                g.library = folders.get(g.group_id, "")
+                g.rating = ratings.get(g.group_id)
         quality: dict[int, str] = {}
         if layout == "versions" and self.quality is not None:
             quality = self.quality(
@@ -286,12 +297,21 @@ class PlansService:
                 (plan_id,),
             ).fetchall()
         )
+        # La carpeta de cada obra es la de su NFO; la biblioteca puede tener varios tramos (D-058).
+        works = {
+            r["dst_relpath"].rsplit("/", 1)[0]
+            for r in rows
+            if r["op"] == "write_nfo" and "/" in r["dst_relpath"]
+        }
         agg: dict[str, Counter] = {}
         for r in rows:
             parts = r["dst_relpath"].split("/")
-            if len(parts) < 2:
-                continue
-            key = "/".join(parts[:2])
+            prefixes = ("/".join(parts[:i]) for i in range(1, len(parts) + 1))
+            key = next((p for p in prefixes if p in works), None)
+            if key is None:
+                if len(parts) < 2 or r["op"] == "mkdir":
+                    continue  # la carpeta de una biblioteca
+                key = "/".join(parts[:2])
             c = agg.setdefault(key, Counter())
             c[r["op"]] += 1
             c["conflicts"] += 1 if r["conflict"] else 0

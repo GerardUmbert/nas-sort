@@ -57,6 +57,10 @@ en `/openapi.json` y una consola interactiva en `/docs`.
 
 | Método y ruta | Uso |
 | --- | --- |
+| `GET /api/libraries` · `PUT /api/libraries` | Reglas de bibliotecas de destino y país de la calificación (`{rules, rating_country}`), con sus avisos (D-058, D-061) |
+| `POST /api/libraries/preview` | Reparto de los grupos por biblioteca con las reglas dadas (`{rules}`) o las guardadas, sin guardar nada |
+| `GET /api/groups/{id}/library` | Biblioteca de un grupo, su resolución y los datos de clasificación de su obra |
+| `POST /api/classify` | Rellenar géneros, idioma original y calificaciones de las obras ya identificadas (`force`) → trabajo |
 | `POST /api/quality/probe` | `ffprobe` de una serie o raíz → trabajo |
 | `GET /api/groups/{id}/versions` | Calidad por episodio y variante |
 | `POST /api/plans` | Generar un plan (`layout`, grupos o raíz) → trabajo |

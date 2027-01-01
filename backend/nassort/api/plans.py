@@ -30,6 +30,53 @@ class ProbeIn(BaseModel):
     force: bool = False
 
 
+class LibrariesIn(BaseModel):
+    rules: list[dict[str, Any]] = Field(default_factory=list, max_length=50)
+    rating_country: str | None = Field(None, max_length=2)
+
+
+class PreviewIn(BaseModel):
+    rules: list[dict[str, Any]] | None = Field(None, max_length=50)
+
+
+class ClassifyIn(BaseModel):
+    force: bool = False
+
+
+@router.get("/libraries")
+def get_libraries(request: Request) -> dict[str, Any]:
+    """Reglas de bibliotecas de destino (D-058) y país de la calificación (D-061)."""
+    return _svc(request).libraries.get()
+
+
+@router.put("/libraries")
+def put_libraries(request: Request, body: LibrariesIn) -> dict[str, Any]:
+    return _svc(request).libraries.save(body.rules, body.rating_country)
+
+
+@router.post("/libraries/preview")
+def preview_libraries(request: Request, body: PreviewIn) -> dict[str, Any]:
+    """Reparto por biblioteca con las reglas guardadas o con las del editor, sin guardarlas."""
+    return _svc(request).libraries.preview(body.rules)
+
+
+@router.get("/groups/{group_id}/library")
+def group_library(request: Request, group_id: int) -> dict[str, Any]:
+    svc = _svc(request)
+    lib = svc.libraries.library_of(group_id)
+    if lib is None:
+        raise HTTPException(404, "Grupo sin identificar o ignorado")
+    ident = svc.identify.identification(group_id) or {}
+    info = svc.identify.work_info(ident["provider"], ident["provider_id"], ident["media_type"])
+    return {**lib, "work_info": info}
+
+
+@router.post("/classify", status_code=202)
+def classify(request: Request, body: ClassifyIn) -> dict[str, Any]:
+    """Rellena géneros, idioma original y calificaciones de las obras ya identificadas."""
+    return {"job_id": _svc(request).jobs.submit("classify", body.model_dump())}
+
+
 @router.post("/quality/probe", status_code=202)
 def probe(request: Request, body: ProbeIn) -> dict[str, Any]:
     """Analiza la calidad con ffprobe: de una serie (y sus variantes) o de un origen."""

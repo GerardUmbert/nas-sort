@@ -18,6 +18,16 @@ como notas de la GitHub Release.
 - *Fuentes* muestra las carpetas montadas en el contenedor que aún no son raíces, con su acceso,
   para añadirlas con un botón sin escribir rutas. Sirve para tener originales en varias carpetas
   (una entrada *Path* por carpeta). API `GET /api/roots/suggestions`.
+- Bibliotecas de destino: en *Ajustes → Organización*, reglas que reparten las obras en
+  carpetas de la raíz de destino (`Anime`, `Movies 4K`…) según el tipo, la resolución, si es anime,
+  la raíz de origen o una etiqueta de la variante. Tienen atajos y vista previa. Sin reglas, todo
+  sigue en `Series` y `Movies`. El layout *versions* solo junta las variantes de la misma
+  biblioteca.
+- Calificación por edades en `tvshow.nfo` y `movie.nfo` (`<mpaa>ES-7</mpaa>`, con respaldo de
+  EE. UU.), para los perfiles infantiles del control parental de Jellyfin. Se descarga al
+  identificar. Para lo ya identificado, está el botón *Descargar géneros y calificaciones* (trabajo
+  `classify`). API `GET|PUT /api/libraries`, `POST /api/libraries/preview` y `POST /api/classify`.
+  Herramienta MCP `get_libraries`, de solo lectura.
 
 ## [0.3.0]
 

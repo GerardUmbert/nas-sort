@@ -68,6 +68,16 @@ class Catalog:
     episodes: list[CatalogEpisode] = field(default_factory=list)
 
 
+@dataclass
+class WorkInfo:
+    """Datos para clasificar una obra (D-060, D-061)."""
+
+    genres: list[str] = field(default_factory=list)
+    original_language: str | None = None
+    anime: bool = False
+    ratings: dict[str, str] = field(default_factory=dict)  # país ISO 3166-1 alfa-2 → calificación
+
+
 def year_of(date: Any) -> int | None:
     if isinstance(date, int):
         return date if 1800 < date < 3000 else None

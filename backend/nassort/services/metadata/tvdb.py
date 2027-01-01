@@ -11,6 +11,7 @@ from nassort.services.metadata.models import (
     Candidate,
     Catalog,
     CatalogEpisode,
+    WorkInfo,
     fill_absolute,
     year_of,
 )
@@ -22,8 +23,24 @@ MAX_PAGES = 50
 LANG3 = {"ca": "cat", "es": "spa", "en": "eng", "fr": "fra", "de": "deu", "it": "ita", "ja": "jpn"}
 
 
+# Países de 3 letras de TheTVDB → ISO 3166-1 alfa-2, como los usa Jellyfin.
+COUNTRY2 = {
+    "usa": "US", "esp": "ES", "gbr": "GB", "fra": "FR", "deu": "DE", "ita": "IT", "jpn": "JP",
+    "can": "CA", "aus": "AU", "bra": "BR", "mex": "MX", "nld": "NL", "prt": "PT", "kor": "KR",
+    "arg": "AR", "che": "CH", "aut": "AT", "bel": "BE", "dnk": "DK", "fin": "FI", "nor": "NO",
+    "swe": "SE", "irl": "IE", "nzl": "NZ", "pol": "PL", "rus": "RU", "zaf": "ZA",
+}  # fmt: skip
+
+
 def lang3(code: str) -> str:
     return LANG3.get(code.split("-")[0].lower(), "eng")
+
+
+def country2(code: str) -> str | None:
+    c = code.strip().lower()
+    if len(c) == 2 and c.isalpha():
+        return c.upper()
+    return COUNTRY2.get(c)
 
 
 class Tvdb:
@@ -146,6 +163,37 @@ class Tvdb:
             year=year_of(series.get("year")) or year_of(series.get("firstAired")),
             episodes=fill_absolute(eps),
         )
+
+    def work_info(self, provider_id: str, media_type: str, language: str) -> WorkInfo | None:
+        """Géneros, idioma original y `contentRatings` de la ficha extendida (D-060, D-061).
+
+        Es la misma petición que `details`, así que suele salir de la caché.
+        """
+        kind = "movies" if media_type == "movie" else "series"
+        data = self._get(f"/{kind}/{provider_id}/extended", {"short": "true"})
+        rec = (data or {}).get("data")
+        if not rec:
+            return None
+        genres = [
+            str(g.get("name"))
+            for g in rec.get("genres") or []
+            if isinstance(g, dict) and g.get("name")
+        ]
+        lang = rec.get("originalLanguage") or None
+        low = {g.lower() for g in genres}
+        info = WorkInfo(
+            genres=genres,
+            original_language=lang,
+            anime="anime" in low or ("animation" in low and lang == "jpn"),
+        )
+        for r in rec.get("contentRatings") or []:
+            if not isinstance(r, dict):
+                continue
+            country = country2(str(r.get("country") or ""))
+            name = str(r.get("name") or "").strip()
+            if country and name:
+                info.ratings.setdefault(country, name)
+        return info
 
     def movie_catalog(self, provider_id: str, languages: list[str]) -> Catalog | None:
         c = self.details(provider_id, "movie", lang3(languages[0]))

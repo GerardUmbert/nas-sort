@@ -56,3 +56,33 @@ cosa que `1`, no arranca (cada base de datos tiene un único escritor).
 
 Las claves y los tokens se muestran solo como *configurado* o *sin configurar*: nunca se devuelven
 por la API, ni por el MCP, ni salen en los logs.
+
+## Organización
+
+Aquí decides en qué carpeta de la librería ordenada acaba cada obra (ver
+[bibliotecas](plan.md#bibliotecas)) y de qué país es la calificación por edades del NFO (ver
+[perfiles infantiles](plan.md#calificacion-por-edades-y-perfiles-infantiles)).
+
+Cada regla tiene una carpeta, un tipo (series o películas) y condiciones opcionales. Se tienen que
+cumplir todas:
+
+| Condición | Encaja si… |
+| --- | --- |
+| Resolución | La mayoría de los vídeos de la variante son SD (menos de 720 líneas), HD (720–1080) o 4K (1440 o más). Se usa la medida de [calidad](calidad.md) o, si no se ha analizado, la etiqueta del nombre (`1080p`, `[SD]`). Sin resolución conocida, no encaja |
+| Anime | El proveedor la da como animación japonesa: en TMDB, género *Animation* e idioma original japonés; en TheTVDB, género *Anime* |
+| Origen | La obra está en esa raíz de originales |
+| Etiqueta de variante | La variante lleva esa palabra (`ca`, `latino`, `remastered`) |
+
+- Gana la **primera** regla que encaja. Ordénalas con las flechas: las más concretas, arriba.
+- Lo que no encaja con ninguna va a `Series` o `Movies`.
+- Para una «o», crea dos reglas con la misma carpeta (por ejemplo, anime según TMDB **o** lo de la
+  raíz `/mnt/user/anime`).
+- Las carpetas son relativas a la raíz de destino. No pueden tener `..`, y una carpeta de series no
+  puede estar dentro de una de películas ni al revés. Si una está dentro de otra del mismo tipo
+  (`Movies` y `Movies/4K`), se guarda con un aviso: una biblioteca de Jellyfin en `Movies` vería
+  también las de `Movies/4K`. Mejor carpetas hermanas, como `Movies` y `Movies 4K`.
+- La **vista previa** cuenta cuántos grupos irían a cada carpeta con las reglas del editor, antes
+  de guardarlas.
+- *Descargar géneros y calificaciones* rellena los datos de las obras ya identificadas. Sin ellos
+  no funcionan las reglas de anime ni la calificación del NFO. Las obras que identificas a partir
+  de ahora los traen solos.

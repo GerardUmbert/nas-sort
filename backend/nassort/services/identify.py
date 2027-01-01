@@ -31,13 +31,14 @@ from nassort.services.metadata.http import (
     ProviderError,
     RateLimiter,
 )
-from nassort.services.metadata.models import Candidate, Catalog, CatalogEpisode
+from nassort.services.metadata.models import Candidate, Catalog, CatalogEpisode, WorkInfo
 from nassort.services.scoring import Decision, Subject, decide, score
 from nassort.services.settings import SettingsService
 
 log = logging.getLogger(__name__)
 
 CATALOG_MAX_AGE = timedelta(days=7)
+WORK_INFO_MAX_AGE = timedelta(days=30)
 ENRICH = 5
 ORDERINGS_BASE = {"tmdb": ["aired"], "tvdb": ["aired", "dvd", "absolute"]}
 BATCH = 1000
@@ -54,6 +55,7 @@ class Provider(Protocol):
     def episode_groups(self, provider_id: str) -> list[dict[str, Any]]: ...
     def catalog(self, provider_id: str, ordering: str, languages: list[str]) -> Catalog | None: ...
     def movie_catalog(self, provider_id: str, languages: list[str]) -> Catalog | None: ...
+    def work_info(self, provider_id: str, media_type: str, language: str) -> WorkInfo | None: ...
 
 
 class NoProviderError(ServiceError):
@@ -606,7 +608,82 @@ class IdentifyService:
             if cat is None:
                 raise ProviderError(f"{provider}: {provider_id} no existe")
             self._save_catalog(cat)
+        self.refresh_work_info(provider, provider_id, media_type, force=force)
         return self.remap(provider, provider_id, ordering)
+
+    # ------------------------------------------------------------------ clasificación
+
+    def work_info(self, provider: str, provider_id: str, media_type: str) -> dict[str, Any] | None:
+        row = self.db.library.readers.read(
+            lambda c: c.execute(
+                "SELECT * FROM work_info WHERE provider = ? AND provider_id = ? AND media_type = ?",
+                (provider, provider_id, media_type),
+            ).fetchone()
+        )
+        if row is None:
+            return None
+        d = dict(row)
+        d["genres"] = json.loads(d.pop("genres_json") or "[]")
+        d["ratings"] = json.loads(d.pop("ratings_json") or "{}")
+        d["anime"] = bool(d["anime"])
+        return d
+
+    def _work_info_fresh(self, provider: str, provider_id: str, media_type: str) -> bool:
+        info = self.work_info(provider, provider_id, media_type)
+        if info is None:
+            return False
+        fetched = datetime.fromisoformat(info["fetched_at"].replace("Z", "+00:00"))
+        return datetime.now(UTC) - fetched < WORK_INFO_MAX_AGE
+
+    def refresh_work_info(
+        self, provider: str, provider_id: str, media_type: str, *, force: bool = False
+    ) -> bool:
+        """Géneros, idioma original y calificaciones de una obra (D-060, D-061).
+
+        No es imprescindible para identificar: si el proveedor falla, se registra y se sigue.
+        Devuelve si se ha descargado.
+        """
+        if not force and self._work_info_fresh(provider, provider_id, media_type):
+            return False
+        try:
+            info = self.provider(provider).work_info(provider_id, media_type, self.languages()[0])
+        except ProviderAuthError:
+            raise
+        except ServiceError as e:
+            log.warning("Sin datos de clasificación de %s %s: %s", provider, provider_id, e)
+            return False
+        if info is None:
+            return False
+        row = (provider, provider_id, media_type, json.dumps(info.genres, ensure_ascii=False),
+               info.original_language, int(info.anime),
+               json.dumps(info.ratings, ensure_ascii=False, sort_keys=True), now_iso())  # fmt: skip
+        self.db.library.writer.run(
+            lambda c: c.execute("INSERT OR REPLACE INTO work_info VALUES (?,?,?,?,?,?,?,?)", row)
+        )
+        return True
+
+    def run_classify(self, ctx: JobContext) -> None:
+        """Rellena los datos de clasificación de las obras ya identificadas (con caché)."""
+        force = bool(ctx.params.get("force"))
+        works = self.db.library.readers.read(
+            lambda c: [
+                tuple(r)
+                for r in c.execute(
+                    "SELECT DISTINCT i.provider, i.provider_id, i.media_type FROM identifications i"
+                    " LEFT JOIN work_info w ON w.provider = i.provider"
+                    "  AND w.provider_id = i.provider_id AND w.media_type = i.media_type"
+                    " WHERE ? OR w.provider IS NULL ORDER BY i.provider, i.provider_id",
+                    (int(force),),
+                )
+            ]
+        )
+        done = 0
+        for n, (provider, provider_id, media_type) in enumerate(works):
+            ctx.checkpoint()
+            ctx.progress(n / max(1, len(works)), f"{provider} {provider_id}")
+            if self.refresh_work_info(provider, provider_id, media_type, force=force):
+                done += 1
+        ctx.progress(1.0, f"{done} de {len(works)} obras con datos de clasificación")
 
     def _save_catalog(self, cat: Catalog) -> None:
         ts = now_iso()

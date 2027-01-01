@@ -360,6 +360,20 @@ LIBRARY: list[Step] = [
         )""",
         "CREATE INDEX reorg_ops_conflict ON reorg_ops(plan_id, conflict)",
     ],
+    # 10: datos de clasificación por obra (add-destination-libraries, D-060, D-061)
+    [
+        """CREATE TABLE work_info (
+            provider TEXT NOT NULL,
+            provider_id TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            genres_json TEXT NOT NULL DEFAULT '[]',
+            original_language TEXT,
+            anime INTEGER NOT NULL DEFAULT 0,
+            ratings_json TEXT NOT NULL DEFAULT '{}',
+            fetched_at TEXT NOT NULL,
+            PRIMARY KEY (provider, provider_id, media_type)
+        )""",
+    ],
 ]
 
 JOURNAL: list[Step] = [

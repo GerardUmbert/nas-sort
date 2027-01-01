@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -9,6 +10,7 @@ from typing import Any
 from nassort.db import Database
 from nassort.services.cron import CronError, cron_text
 from nassort.services.errors import InvalidInputError
+from nassort.services.libraries import country_code, parse_rules
 
 
 def flag(value: Any) -> bool:
@@ -51,6 +53,10 @@ SETTINGS: dict[str, Setting] = {
     # D-051: comprobación de enlaces programada. Apagada por defecto: despierta los discos.
     "link_check_auto": Setting(False, flag),
     "link_check_cron": Setting("0 4 * * 0", cron_text),
+    # D-061: país de la calificación por edades del NFO (con respaldo US).
+    "rating_country": Setting("ES", country_code),
+    # D-058: reglas de bibliotecas de destino. Se editan en Ajustes → Organización.
+    "libraries": Setting([], parse_rules),
 }
 
 
@@ -102,7 +108,8 @@ class SettingsService:
                 raise InvalidInputError(f"{key} debe ser ≥ {spec.minimum}")
             if spec.maximum is not None and typed > spec.maximum:
                 raise InvalidInputError(f"{key} debe ser ≤ {spec.maximum}")
-            rows.append((key, str(typed)))
+            rows.append((key, json.dumps(typed, ensure_ascii=False) if isinstance(typed, list)
+                         else str(typed)))  # fmt: skip
         self.db.library.writer.run(
             lambda c: c.executemany(
                 "INSERT INTO settings(key, value) VALUES (?, ?)"

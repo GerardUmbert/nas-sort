@@ -15,6 +15,7 @@ from nassort.services.explorer import ExplorerService
 from nassort.services.groups import GroupsService
 from nassort.services.identify import IdentifyService, TransportFactory
 from nassort.services.inventory import InventoryService
+from nassort.services.libraries import LibrariesService
 from nassort.services.links import LinksService
 from nassort.services.mediainfo import MediaInfoService
 from nassort.services.plans import PlansService
@@ -47,6 +48,7 @@ class Services:
     media: MediaInfoService
     reorganize: ReorganizeService
     schedule: ScheduleService
+    libraries: LibrariesService
     startup_warnings: list[str] = field(default_factory=list)
 
 
@@ -69,7 +71,8 @@ def build_services(
     identify = IdentifyService(db, settings, jobs, transport_factory=transport_factory, sleep=sleep)
     proposals = ProposalsService(db, identify, groups)
     media = MediaInfoService(db, settings, **({"sleep": sleep} if sleep else {}))
-    plans = PlansService(db, quality=media.labels)
+    libraries = LibrariesService(db, settings)
+    plans = PlansService(db, quality=media.labels, libraries=libraries)
     execution = ExecutionService(
         db, config, roots, settings, plans, jobs, **({"sleep": sleep} if sleep else {})
     )
@@ -82,6 +85,7 @@ def build_services(
     jobs.register("analyze", Category.READ, groups.run_job)
     jobs.register("identify", Category.READ, identify.run_identify)
     jobs.register("catalog", Category.READ, identify.run_catalog)
+    jobs.register("classify", Category.READ, identify.run_classify)
     jobs.register("jellyfin_import", Category.READ, identify.run_jellyfin_import)
     jobs.register("jellyfin_sync", Category.READ, identify.run_jellyfin_sync)
     jobs.register("plan", Category.READ, plans.run_job)
@@ -108,7 +112,7 @@ def build_services(
     groups.after_analyze = identify_later
     svc = Services(
         config, db, jobs, roots, settings, status, scans, inventory, explorer, groups, identify,
-        proposals, plans, execution, links, media, reorganize, schedule, warnings,
+        proposals, plans, execution, links, media, reorganize, schedule, libraries, warnings,
     )  # fmt: skip
     # Antes de aceptar trabajos: cerrar lo que una caída dejó a medias (D-039).
     rec = execution.recover()

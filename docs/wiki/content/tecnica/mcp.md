@@ -63,7 +63,8 @@ test.
 | `get_status` | Modo, raíces y avisos |
 | `list_roots` | Raíces de origen y destino |
 | `list_series` | Grupos, paginados con `cursor`, filtrables por estado, tipo y texto |
-| `get_series` | Detalle de un grupo con ficheros e identificación |
+| `get_series` | Detalle de un grupo con ficheros, identificación y biblioteca de destino |
+| `get_libraries` | Reglas de bibliotecas, país de la calificación y reparto de las obras. Ninguna herramienta cambia las reglas |
 | `get_episode_matrix` | Matriz episodios × variantes |
 | `get_versions` | Calidad por episodio y variante |
 | `list_unassigned_files` | Vídeos que no están en ningún grupo |

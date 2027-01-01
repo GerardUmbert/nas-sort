@@ -1,4 +1,5 @@
-"""Planificador determinista (D-034, D-035, D-036; layout `versions`: D-042; extras: D-054).
+"""Planificador determinista (D-034, D-035, D-036; layout `versions`: D-042; extras: D-054;
+bibliotecas y calificación: D-058, D-061).
 
 Puro: no toca BD ni disco.
 """
@@ -87,6 +88,8 @@ class PlanGroup:
     year: int | None
     source_dir: str
     files: list[PlanFile] = field(default_factory=list)
+    library: str = ""  # carpeta de la biblioteca (D-058); vacía: Series o Movies
+    rating: str | None = None  # valor de <mpaa> (D-061)
 
 
 @dataclass
@@ -113,15 +116,21 @@ class Plan:
 # ---------------------------------------------------------------------- NFO
 
 
-def tvshow_nfo(title: str, year: int | None, provider: str, pid: str) -> str:
-    return _nfo("tvshow", title, year, provider, pid)
+def tvshow_nfo(
+    title: str, year: int | None, provider: str, pid: str, rating: str | None = None
+) -> str:
+    return _nfo("tvshow", title, year, provider, pid, rating)
 
 
-def movie_nfo(title: str, year: int | None, provider: str, pid: str) -> str:
-    return _nfo("movie", title, year, provider, pid)
+def movie_nfo(
+    title: str, year: int | None, provider: str, pid: str, rating: str | None = None
+) -> str:
+    return _nfo("movie", title, year, provider, pid, rating)
 
 
-def _nfo(root: str, title: str, year: int | None, provider: str, pid: str) -> str:
+def _nfo(
+    root: str, title: str, year: int | None, provider: str, pid: str, rating: str | None = None
+) -> str:
     lines = [
         '<?xml version="1.0" encoding="utf-8" standalone="yes"?>',
         f"<{root}>",
@@ -129,6 +138,8 @@ def _nfo(root: str, title: str, year: int | None, provider: str, pid: str) -> st
     ]
     if year:
         lines.append(f"  <year>{year}</year>")
+    if rating:
+        lines.append(f"  <mpaa>{escape(rating)}</mpaa>")
     lines += [
         f'  <uniqueid type="{provider}" default="true">{escape(pid)}</uniqueid>',
         f"  <{provider}id>{escape(pid)}</{provider}id>",
@@ -211,11 +222,13 @@ def build_plan(
         for i in range(1, len(parts) + 1):
             dirs.add("/".join(parts[:i]))
 
-    works: dict[tuple[str, str, str], list[PlanGroup]] = defaultdict(list)
+    # Una obra por biblioteca: ersions solo junta las variantes de la misma (D-058).
+    works: dict[tuple[str, str, str, str], list[PlanGroup]] = defaultdict(list)
     for g in groups:
-        works[(g.media_type, g.provider, g.provider_id)].append(g)
+        lib = g.library or (MOVIES_DIR if g.media_type == "movie" else SERIES_DIR)
+        works[(g.media_type, lib, g.provider, g.provider_id)].append(g)
 
-    for (media_type, provider, pid), members in sorted(works.items()):
+    for (media_type, library, provider, pid), members in sorted(works.items()):
         members.sort(key=lambda g: (g.variant, g.group_id))
         suffixes = _variant_suffixes(members)
         merged = layout == "versions" and len(members) > 1
@@ -233,7 +246,7 @@ def build_plan(
 
             if media_type == "movie":
                 folder_name, cut = fit(base, "")
-                folder = f"{MOVIES_DIR}/{folder_name}"
+                folder = f"{library}/{folder_name}"
                 title = sanitize(f"{g.title} ({g.year})" if g.year else g.title)
                 vsuffix = f" - {suffix}" if suffix else ""
                 if len(videos) > 1:
@@ -251,16 +264,16 @@ def build_plan(
                 if videos and nfo not in written:
                     written.add(nfo)
                     mkdirs(folder)
-                    ops.append(_nfo_op(nfo, movie_nfo(g.title, g.year, provider, pid)))
+                    ops.append(_nfo_op(nfo, movie_nfo(g.title, g.year, provider, pid, g.rating)))
             else:
                 folder_name, cut = fit(base, f" - {suffix}" if suffix else "")
-                folder = f"{SERIES_DIR}/{folder_name}"
+                folder = f"{library}/{folder_name}"
                 mkdirs(folder)
                 shown = f"{g.title} [{g.variant or g.label}]" if suffix else g.title
                 nfo = f"{folder}/tvshow.nfo"
                 if nfo not in written:
                     written.add(nfo)
-                    ops.append(_nfo_op(nfo, tvshow_nfo(shown, g.year, provider, pid)))
+                    ops.append(_nfo_op(nfo, tvshow_nfo(shown, g.year, provider, pid, g.rating)))
                 title = sanitize(g.title)
                 for f in sorted(videos, key=lambda f: f.relpath):
                     if f.season is None or f.episode is None:

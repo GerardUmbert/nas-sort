@@ -34,6 +34,9 @@ class Show:
     episode_titles: dict[tuple[int, int, str], str] = field(default_factory=dict)
     popularity: float = 10.0
     movie: bool = False
+    genres: tuple[int, ...] = (16,)  # 16 = Animation
+    language: str = "ja"
+    ratings: dict[str, str] = field(default_factory=dict)  # país → calificación
 
     def name(self, lang: str) -> str:
         return self.names.get(lang) or self.names["en-US"]
@@ -60,6 +63,7 @@ SHOWS = [
         {0: 2, 1: 39, 2: 35, 3: 33, 4: 46},
         alt=["Bola de Drac Z", "Dragon Ball Z (1989)"],
         popularity=80,
+        ratings={"ES": "7", "US": "TV-Y7"},
         episode_titles={(2, 3, "ca-ES"): "El retorn de Goku", (2, 3, "en-US"): "Goku returns"},
     ),
     Show(
@@ -73,12 +77,39 @@ SHOWS = [
     ),
     Show(1003, {"en-US": "Dragon Ball GT"}, "ドラゴンボールGT", "1996-02-07", {1: 64}),
     Show(1004, {"en-US": "Dragon Ball Super"}, "ドラゴンボール超", "2015-07-05", {1: 131}),
-    Show(2001, {"en-US": "The Office"}, "The Office", "2001-07-09", {1: 6, 2: 6}),
-    Show(2002, {"en-US": "The Office"}, "The Office", "2001-03-24", {1: 6, 2: 22}),
-    Show(5001, {"en-US": "Doraemon"}, "ドラえもん", "1979-04-02", {1: 30}),
-    Show(7001, {"en-US": "Akira", "ca-ES": "Akira"}, "AKIRA", "1988-07-16", {}, movie=True),
+    Show(
+        2001,
+        {"en-US": "The Office"},
+        "The Office",
+        "2001-07-09",
+        {1: 6, 2: 6},
+        genres=(35,),
+        language="en",
+        ratings={"GB": "15", "US": "TV-14"},
+    ),
+    Show(
+        2002,
+        {"en-US": "The Office"},
+        "The Office",
+        "2001-03-24",
+        {1: 6, 2: 22},
+        genres=(35,),
+        language="en",
+        ratings={"US": "TV-14"},
+    ),
+    Show(5001, {"en-US": "Doraemon"}, "ドラえもん", "1979-04-02", {1: 30}, ratings={"ES": "A/i"}),
+    Show(
+        7001,
+        {"en-US": "Akira", "ca-ES": "Akira"},
+        "AKIRA",
+        "1988-07-16",
+        {},
+        movie=True,
+        ratings={"US": "R", "ES": "18"},
+    ),
 ]
 BY_ID = {s.id: s for s in SHOWS}
+GENRE_NAMES = {16: "Animation", 35: "Comedy"}
 EPISODE_GROUP = "absgroup1001"
 
 
@@ -90,6 +121,14 @@ def _match(show: Show, query: str) -> bool:
         if (q and all(x in w for x in q)) or (qc and qc in "".join(w)):
             return True
     return False
+
+
+def _genres(s: Show) -> list[dict[str, Any]]:
+    return [{"id": g, "name": GENRE_NAMES[g]} for g in s.genres]
+
+
+def _c3(country: str) -> str:
+    return {"US": "usa", "ES": "esp", "GB": "gbr"}[country]
 
 
 def _json(data: Any, status: int = 200, headers: dict[str, str] | None = None) -> httpx.Response:
@@ -141,7 +180,19 @@ class FakeTmdb(Recorder):
             if not s or not s.movie:
                 return _json({"status_message": "not found"}, 404)
             return _json({"id": s.id, "title": s.name(lang), "original_title": s.original,
-                          "release_date": s.first_air, "runtime": 124})  # fmt: skip
+                          "release_date": s.first_air, "runtime": 124,
+                          "genres": _genres(s), "original_language": s.language})  # fmt: skip
+        if m := re.fullmatch(r"/movie/(\d+)/release_dates", path):
+            s = BY_ID[int(m[1])]
+            res = [{"iso_3166_1": c, "release_dates": [
+                {"certification": "", "type": 1, "release_date": s.first_air},
+                {"certification": r, "type": 3, "release_date": s.first_air}]}
+                   for c, r in s.ratings.items()]  # fmt: skip
+            return _json({"id": s.id, "results": res})
+        if m := re.fullmatch(r"/tv/(\d+)/content_ratings", path):
+            s = BY_ID[int(m[1])]
+            res = [{"iso_3166_1": c, "rating": r, "descriptors": []} for c, r in s.ratings.items()]
+            return _json({"id": s.id, "results": res})
         if m := re.fullmatch(r"/movie/(\d+)/alternative_titles", path):
             s = BY_ID[int(m[1])]
             return _json({"id": s.id, "titles": [{"iso_3166_1": "ES", "title": t} for t in s.alt]})
@@ -153,7 +204,8 @@ class FakeTmdb(Recorder):
                        for n, c in sorted(s.seasons.items())]  # fmt: skip
             return _json({
                 "id": s.id, "name": s.name(lang), "original_name": s.original,
-                "first_air_date": s.first_air, "seasons": seasons,
+                "first_air_date": s.first_air, "seasons": seasons, "genres": _genres(s),
+                "original_language": s.language,
                 "number_of_seasons": len([n for n in s.seasons if n]),
                 "number_of_episodes": sum(c for n, c in s.seasons.items() if n),
             })  # fmt: skip
@@ -217,6 +269,11 @@ class FakeTvdb(Recorder):
                         "name": s.name("en-US"),
                         "year": s.first_air[:4],
                         "aliases": [{"language": "spa", "name": a} for a in s.alt],
+                        "genres": [{"id": g, "name": GENRE_NAMES[g]} for g in s.genres],
+                        "originalLanguage": {"ja": "jpn", "en": "eng"}[s.language],
+                        "contentRatings": [
+                            {"name": r, "country": _c3(c)} for c, r in s.ratings.items()
+                        ],
                     }
                 }
             )

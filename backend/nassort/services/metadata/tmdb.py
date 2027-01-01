@@ -9,11 +9,17 @@ from nassort.services.metadata.models import (
     Candidate,
     Catalog,
     CatalogEpisode,
+    WorkInfo,
     fill_absolute,
     year_of,
 )
 
 BASE_URL = "https://api.themoviedb.org/3"
+ANIMATION = 16  # id del género *Animation* (D-060)
+# Tipos de estreno de `release_dates`, del que más manda al que menos: cine, limitado, digital,
+# físico, TV y premiere.
+RELEASE_TYPE_ORDER = (3, 2, 4, 5, 6, 1)
+_RANK = {t: i for i, t in enumerate(RELEASE_TYPE_ORDER)}
 # Tipos de grupo de episodios de TMDB.
 GROUP_TYPES = {
     1: "emisión",
@@ -193,6 +199,47 @@ class Tmdb:
             original_title=data.get("original_title"),
             year=year_of(data.get("release_date")),
         )
+
+    # ------------------------------------------------------------------ clasificación
+
+    def work_info(self, provider_id: str, media_type: str, language: str) -> WorkInfo | None:
+        """Géneros, idioma original y calificaciones (D-060, D-061).
+
+        La ficha es la misma petición que la del catálogo, así que suele salir de la caché.
+        """
+        kind = "movie" if media_type == "movie" else "tv"
+        data = self._get(f"/{kind}/{provider_id}", {"language": language})
+        if not data:
+            return None
+        genres = [g for g in data.get("genres") or [] if isinstance(g, dict)]
+        ids = {g.get("id") for g in genres}
+        lang = data.get("original_language") or None
+        info = WorkInfo(
+            genres=[str(g["name"]) for g in genres if g.get("name")],
+            original_language=lang,
+            anime=ANIMATION in ids and lang == "ja",
+        )
+        if media_type == "movie":
+            info.ratings = _movie_ratings(self._get(f"/movie/{provider_id}/release_dates"))
+        else:
+            rows = (self._get(f"/tv/{provider_id}/content_ratings") or {}).get("results") or []
+            for r in rows:
+                country, rating = r.get("iso_3166_1"), (r.get("rating") or "").strip()
+                if country and rating:
+                    info.ratings.setdefault(str(country).upper(), rating)
+        return info
+
+
+def _movie_ratings(data: Any) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for r in (data or {}).get("results") or []:
+        country = r.get("iso_3166_1")
+        certs = [d for d in r.get("release_dates") or [] if (d.get("certification") or "").strip()]
+        if not country or not certs:
+            continue
+        best = min(certs, key=lambda d: _RANK.get(d.get("type"), len(_RANK)))
+        out[str(country).upper()] = best["certification"].strip()
+    return out
 
 
 def _regular_episode_count(data: dict[str, Any]) -> int | None:

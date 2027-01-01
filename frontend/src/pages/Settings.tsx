@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useApi } from "../hooks";
+import { OrganizationSettings } from "./Organization";
 
 type Secret = { set: boolean };
-type Settings = Record<string, string | number | boolean | Secret>;
+type Settings = Record<string, string | number | boolean | Secret | unknown[]>;
+
+// Se editan en la sección Organización.
+const OWN_SECTION = new Set(["libraries", "rating_country"]);
 
 const LABELS: Record<string, string> = {
   scan_pause_ms: "Pausa entre carpetas al escanear (ms)",
@@ -54,7 +58,9 @@ export function SettingsPage() {
       <p className="muted">Las claves se guardan en /config y nunca se muestran ni se exportan.</p>
       {settings.data && (
         <form onSubmit={save} className="form">
-          {Object.entries(settings.data).map(([key, value]) => (
+          {Object.entries(settings.data)
+            .filter(([key]) => !OWN_SECTION.has(key))
+            .map(([key, value]) => (
             <label key={key}>
               <span>{LABELS[key] ?? key}</span>
               {typeof value === "boolean" ? (
@@ -83,6 +89,7 @@ export function SettingsPage() {
           {msg && <span> {msg}</span>}
         </form>
       )}
+      <OrganizationSettings />
     </section>
   );
 }
