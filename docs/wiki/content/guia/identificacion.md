@@ -21,7 +21,13 @@ En el detalle de un grupo puedes:
 - **Renombrar** la serie o la variante.
 - **Cambiar el estado**.
 - **Unir** el grupo con otro o **separar** ficheros a un grupo nuevo.
-- Ver los vídeos, subtítulos e imágenes del grupo con el episodio que se les ha asignado.
+- Ver los vídeos, subtítulos e imágenes del grupo con el episodio que se les ha asignado. Los
+  extras (`Extras/`, `NCOP`, `NCED`…) salen con los otros ficheros: no son episodios y no hay que
+  mapearlos.
+
+Si una serie tiene la misma temporada en dos carpetas que solo cambian en una etiqueta
+(`Season 01` y `Season 01 Catala`), cada carpeta es una variante: con el layout *versions* se ven
+como dos versiones de cada episodio.
 
 Cómo se forman los grupos: [análisis](../tecnica/analisis.md#agrupacion).
 

@@ -223,7 +223,8 @@ function GroupDetailView({ id }: { id: number }) {
   if (!group.data) return <p>Cargando…</p>;
   const g = group.data;
   const videos = g.files.filter((f) => f.role === "video");
-  const others = g.files.filter((f) => f.role !== "video");
+  const extras = g.files.filter((f) => f.role === "extra");
+  const others = g.files.filter((f) => f.role !== "video" && f.role !== "extra");
 
   return (
     <section>
@@ -381,6 +382,18 @@ function GroupDetailView({ id }: { id: number }) {
           ))}
         </tbody>
       </table>
+      {extras.length > 0 && (
+        <details>
+          <summary>
+            {extras.length} extras <span className="muted">(van a la carpeta extras/, sin episodio)</span>
+          </summary>
+          <ul>
+            {extras.map((f) => (
+              <li key={f.id}>{f.relpath.split("/").pop()}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       {others.length > 0 && (
         <details>
           <summary>{others.length} subtítulos e imágenes</summary>

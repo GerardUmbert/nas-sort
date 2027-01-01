@@ -67,6 +67,23 @@ Movies/
 
 Especiales en `Season 00`. Multiepisodios como `S01E01-E02`.
 
+Los **extras** (lo que hay en `Extras/`, `Featurettes/`, `Trailers/`, `Behind the Scenes/`… y los
+openings y endings sin créditos, `NCOP` y `NCED`) van a la carpeta `extras/` de la serie o la
+película, con su nombre original. Jellyfin los muestra aparte, no como episodios. No hace falta
+mapearlos.
+
+```text
+Series/
+  Fortalesa de Ferro (2016) [tvdbid-N]/
+    Season 01/…
+    extras/
+      [DB]Fortalesa de Ferro_-_NCOP01_(10bit_BD1080p_x265).mkv     → symlink
+      [DB]Fortalesa de Ferro_-_NCOP01_(10bit_BD1080p_x265).en.ass  (copia)
+```
+
+Los especiales con decimales (`12.5`) van a la temporada 0, pero sin número: asígnalos en la
+matriz de episodios, porque el especial 12 del catálogo casi nunca es el 12.5.
+
 ## Nombres
 
 - Se sustituyen los caracteres que no admiten Windows, SMB o Jellyfin: `< > : " / \ | ? *`.

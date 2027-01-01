@@ -51,6 +51,26 @@ def test_limite_de_bytes_con_acentos():
 # ---------------------------------------------------------------- layout
 
 
+def test_extras_en_su_carpeta_con_subtitulos():
+    g = _g(1, "", [
+        _f(10, "DBZ/Season 01/Bola S01E01.mkv", s=1, e=1),
+        _f(11, "DBZ/Extras/[DB]Bola_-_NCOP01_.mkv", "extra"),
+        _f(12, "DBZ/Extras/[DB]Bola_-_NCOP01_.en.ass", "subtitle"),
+        _f(13, "DBZ/Extras/Bola: la pel·lícula.mkv", "extra"),
+    ])  # fmt: skip
+    plan = build_plan([g])
+    dsts = {o.dst: o for o in plan.ops}
+    base = "Series/Dragon Ball Z (1989) [tmdbid-1001]"
+    link = dsts[f"{base}/extras/[DB]Bola_-_NCOP01_.mkv"]
+    assert link.op == "symlink" and link.payload["target"].endswith("NCOP01_.mkv")
+    assert dsts[f"{base}/extras/[DB]Bola_-_NCOP01_.en.ass"].op == "copy_small_file"
+    assert f"{base}/extras/Bola la pel·lícula.mkv" in dsts  # nombre saneado
+    assert dsts[f"{base}/extras"].op == "mkdir"
+    assert not [d for d in dsts if "/Season 00" in d]
+    assert plan.stats["extras"] == 2 and "subtitles_unmatched" not in plan.stats
+    assert not plan.blocked
+
+
 def test_dos_variantes_subtitulos_caratulas_y_nfo():
     hd = _g(1, "HD", [
         _f(10, "DBZ/HD/Bola 001 [HD].mkv", s=1, e=1),

@@ -1,4 +1,4 @@
-"""Planificador determinista (D-034, D-035, D-036; layout `versions`: D-042).
+"""Planificador determinista (D-034, D-035, D-036; layout `versions`: D-042; extras: D-054).
 
 Puro: no toca BD ni disco.
 """
@@ -54,7 +54,7 @@ class PlanFile:
     abs_path: str  # objetivo del symlink (ruta del share, D-019)
     size: int
     mtime_ns: int
-    kind: str  # video | subtitle | image | other
+    kind: str  # rol en el grupo: video | extra | subtitle | image | other
     season: int | None = None
     episode: int | None = None
     episode_end: int | None = None
@@ -227,6 +227,7 @@ def build_plan(
             suffix = "" if merged else suffixes[g.group_id]
             base = _folder_base(members[0] if merged else g)
             videos = [f for f in g.files if f.kind == "video"]
+            extra_videos = [f for f in g.files if f.kind == "extra"]
             extras = [f for f in g.files if f.kind in ("subtitle", "image")]
             linked: dict[tuple[str, str], str] = {}  # (carpeta, nombre base) → destino sin ext
 
@@ -278,6 +279,18 @@ def build_plan(
                     ops.append(_link(f, dst, "nombre acortado" if cut or cut2 else None))
                     linked[(f.parent, stem)] = dst.rsplit(".", 1)[0]
                     stats["symlinks"] += 1
+
+            # Extras (D-054): con su nombre original, en la carpeta `extras/` de la obra.
+            for f in sorted(extra_videos, key=lambda f: f.relpath):
+                stem, ext = f.stem_ext
+                extras_dir = f"{folder}/extras"
+                mkdirs(extras_dir)
+                name, cut2 = fit(sanitize(stem), f".{ext}" if ext else "")
+                dst = f"{extras_dir}/{name}"
+                ops.append(_link(f, dst, "nombre acortado" if cut or cut2 else None))
+                linked[(f.parent, stem)] = dst[: -(len(ext) + 1)] if ext else dst
+                stats["extras"] += 1
+                stats["symlinks"] += 1
 
             # Subtítulos e imágenes.
             for f in sorted(extras, key=lambda f: f.relpath):

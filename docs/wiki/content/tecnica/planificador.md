@@ -1,6 +1,6 @@
 # Planificador
 
-`services/planner.py` (D-034, D-035, D-036; layout `versions`: D-042) convierte los grupos
+`services/planner.py` (D-034, D-035, D-036; layout `versions`: D-042; extras: D-054) convierte los grupos
 identificados y sus mapeos en una lista de operaciones. Es **puro** (no toca BD ni disco) y
 **determinista**: los mismos datos dan las mismas operaciones, en el mismo orden, y el mismo hash.
 
@@ -37,6 +37,8 @@ Cada operación (`Op`) es una de:
     - **Series:** `tvshow.nfo` (con `[Variante]` en el título si hay sufijo), y cada vídeo mapeado
       con confianza ≥ 0,8 en `Season NN/Título SxxEyy[-Ezz][ - etiqueta].ext`.
     - **Películas:** `Movies/Título (año) [tmdbid-N]/`, `movie.nfo` y `Título (año)[ - partN].ext`.
+    - **Extras** (rol `extra`, D-054): `<carpeta de la obra>/extras/<nombre original saneado>`,
+      sin mapeo ni umbral de confianza. Sus subtítulos los siguen como los de un episodio.
     - **Subtítulos:** se copian si su nombre, quitando idioma y marcas, coincide con el de un vídeo
       enlazado de su carpeta; toman el nombre del enlace más `.idioma.marcas.ext`.
     - **Carátulas:** `folder`/`poster`/`cover` → `poster.ext` y `fanart`/`backdrop`/`background` →

@@ -3,6 +3,19 @@
 Las versiones siguen [SemVer](https://semver.org/lang/es/). Cada tag `vX.Y.Z` publica su sección
 como notas de la GitHub Release.
 
+## [0.4.0]
+
+- Análisis de librerías ya ordenadas. Al arrancar se reanaliza todo (`PARSER_VERSION` 2), y las
+  correcciones del usuario se conservan.
+  - Si los vídeos de una carpeta empiezan por números distintos (`01 …`, `02 …`), ese número es
+    el episodio, aunque el título lleve otro (`06 La batalla de Ciutat-3`).
+  - Los sufijos de copia (` (1)`, `_2`) no cuentan como episodio.
+  - Los especiales `12.5` van a la temporada 0 sin número, para asignarlos en la matriz.
+  - Los especiales de una secuela dentro de `Specials/` se quedan en su serie.
+  - `Season 01` y `Season 01 Catala` en la misma serie son dos variantes, y el plan ya no choca.
+- Extras: `Extras/`, `Featurettes/`, `Trailers/`… y los `NCOP`/`NCED` dejan de ser especiales. Se
+  enlazan en la carpeta `extras/` de la serie o la película, con sus subtítulos.
+
 ## [0.3.0]
 
 - Comprobación de enlaces programada: se enciende en *Salud de enlaces* y se elige cuándo con una

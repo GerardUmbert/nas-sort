@@ -1,6 +1,7 @@
 """Agrupación (spec `series-grouping`): reglas genéricas, no atadas a ningún árbol concreto."""
 
 import string
+from collections import Counter
 
 import pytest
 from hypothesis import given, settings
@@ -71,6 +72,74 @@ def test_temporadas_de_carpeta():
     bessones = next(g for g in a.groups.values() if g.label == "Les tres bessones")
     seasons = sorted({a.parses[fid].season for fid, _ in bessones.files})
     assert seasons == [0, 1, 2]
+
+
+def _by_label(a, label):
+    return [g for g in a.groups.values() if g.label == label]
+
+
+def _episodes(a, g):
+    return sorted(
+        (a.parses[fid].season, a.parses[fid].episode) for fid, role in g.files if role == "video"
+    )
+
+
+def test_libreria_ordenada_numero_inicial_por_consenso():
+    a = analyze(_rows("organized"))
+    (robots,) = _by_label(a, "Robots del Demà")
+    assert _episodes(a, robots) == [(1, n) for n in range(1, 13)]
+    assert {a.parses[fid].rule for fid, r in robots.files if r == "video"} <= {
+        "numero-inicial+carpeta"
+    }
+    # Título que empieza por un número: no es la numeración.
+    (vuitanta,) = _by_label(a, "86 Vuitanta")
+    assert _episodes(a, vuitanta) == [(1, 1), (1, 2), (1, 3)]
+    (fantasma,) = _by_label(a, "07 Fantasma")
+    assert sorted(a.parses[fid].absolute for fid, _ in fantasma.files) == [1, 2, 3]
+
+
+def test_libreria_ordenada_especiales_de_la_secuela_en_la_serie():
+    a = analyze(_rows("organized"))
+    (ciutat,) = _by_label(a, "Ciutat Nocturna")
+    assert _episodes(a, ciutat) == [(0, None)] * 3 + [(1, 1), (1, 2), (1, 12)]
+    assert not [g for g in a.groups.values() if "x2" in g.label]
+
+
+def test_libreria_ordenada_extras():
+    a = analyze(_rows("organized"))
+    (fortalesa,) = _by_label(a, "Fortalesa de Ferro")
+    roles = Counter(role for _, role in fortalesa.files)
+    assert roles == {"video": 3, "extra": 4, "subtitle": 1}
+    assert _episodes(a, fortalesa) == [(1, 1), (1, 2), (1, 3)]
+    assert not [g for g in a.groups.values() if g.media_type == "movie"]
+
+
+def test_libreria_ordenada_temporada_doblada_es_variante():
+    a = analyze(_rows("organized"))
+    groups = {g.variant: g for g in _by_label(a, "Abril Mentider")}
+    assert set(groups) == {"", "ca"}
+    for g in groups.values():
+        assert _episodes(a, g) == [(1, 1), (1, 2)]
+        assert sum(1 for _, r in g.files if r == "subtitle") == 1
+    rows = {r.id: r.relpath for r in _rows("organized")}
+    ca_sub = next(rows[fid] for fid, r in groups["ca"].files if r == "subtitle")
+    assert ca_sub.endswith(".ca.srt") and "Season 01 Catala" in ca_sub
+
+
+def test_temporada_sola_con_etiqueta_no_crea_variante():
+    rows = [
+        FileRow(1, "Serie/Season 1/Serie S01E01.mkv", "Serie/Season 1", "video"),
+        FileRow(2, "Serie/Season 2 [720p]/Serie S02E01.mkv", "Serie/Season 2 [720p]", "video"),
+    ]
+    (g,) = analyze(rows).groups.values()
+    assert g.variant == "" and len(g.files) == 2
+
+
+def test_extra_sin_serie_sigue_siendo_pelicula():
+    rows = [FileRow(1, "Cosa/Extras/Making of.mkv", "Cosa/Extras", "video")]
+    a = analyze(rows)
+    (g,) = a.groups.values()
+    assert g.media_type == "movie" and a.assignment[1][1] == "video"
 
 
 def test_peliculas():

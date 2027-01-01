@@ -129,6 +129,18 @@ CORPUS = [
     ("Espinete S01 E05.avi", {"season": 1, "episode": 5}),
     ("Espinete s1e6.avi", {"season": 1, "episode": 6}),
     ("Bob Esponja 5x20a.avi", {"season": 5, "episode": 20}),
+    # Librería ordenada (D-052, D-053, D-054).
+    ("10 Submarinista [1080p] (1).mkv", {"absolute": 10, "rule": "numero-inicial"}),
+    ("08 Arriba la Nora [1080p]_2.mkv", {"absolute": 8, "rule": "numero-inicial"}),
+    ("08 Arriba la Nora [1080p]_2.ca.srt", {"absolute": 8, "sub_lang": "ca"}),
+    ("Serie_2.mkv", {"absolute": 2}),
+    (
+        "[Grup] Ciutat Nocturna - 12.5 (BD 1280x720 x265 10bit AAC).mp4",
+        {"season": 0, "episode": None, "rule": "decimal", "title": "Ciutat Nocturna"},
+    ),
+    ("[DB]Fortalesa de Ferro_-_NCOP01_(10bit_BD1080p_x265).mkv", {"media_type": "extra"}),
+    ("[DB]Fortalesa de Ferro_-_NCED_(10bit_BD1080p_x265).mkv", {"media_type": "extra"}),
+    ("Fortalesa de Ferro - Creditless Opening.mkv", {"media_type": "extra"}),
 ]
 
 
@@ -202,6 +214,30 @@ def test_temporada_de_la_carpeta():
         parse_filename("05.mkv"), [parse_folder("Serie"), parse_folder("Temporada 2")]
     )
     assert (p.season, p.episode, p.absolute) == (2, 5, None)
+
+
+def test_numero_inicial_preferido():
+    name = "06 La batalla de Ciutat-3 - Part II [1080p].mkv"
+    assert parse_filename(name).absolute == 3  # sin contexto, gana el del guion
+    p = parse_filename(name, prefer_leading=True)
+    assert (p.absolute, p.rule) == (6, "numero-inicial")
+    p = parse_filename("11 El dia que Ciutat 3 es va aturar [1080p].mkv", prefer_leading=True)
+    assert p.absolute == 11
+    # Sin número inicial no cambia nada.
+    assert parse_filename("Naruto - 045 [720p].mkv", prefer_leading=True).absolute == 45
+
+
+def test_carpeta_de_extras():
+    extras = parse_folder("Extras")
+    assert extras.is_extras and not extras.is_season
+    assert parse_folder("Behind the Scenes").is_extras
+    assert parse_folder("Specials").season == 0 and not parse_folder("Specials").is_extras
+    p = resolve_with_context(
+        parse_filename("[DB]Fortalesa de Ferro Movie 1 Llum_-_01_(10bit_BD1080p_x265).mkv"),
+        [parse_folder("Fortalesa de Ferro (2016)"), extras],
+    )
+    assert (p.media_type, p.season, p.episode, p.absolute) == ("extra", None, None, None)
+    assert p.rule == "carpeta-extras"
 
 
 def test_claves():

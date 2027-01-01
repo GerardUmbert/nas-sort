@@ -29,15 +29,22 @@ Se prueban en orden; gana la primera que encaja:
 | `palabra` | `Capítol 12`, `Capítulo 12`, `Episodi 3`, `Ep. 4`, `E07`, `Cap 5 a 6` | 0,85 |
 | `absoluto` | `Dragon Ball Z 153`, `001-002` (anime): un único número suelto | 0,75 |
 | `absoluto-ambiguo` | Varios números sueltos; se elige el que va tras un guion o el último | 0,6 |
-| `numero-inicial` | El número va al principio (`01.avi`, `12 - El retorn.avi`) | 0,75 o 0,6 |
+| `numero-inicial` | El número va al principio (`01.avi`, `12 - El retorn.avi`), o la carpeta numera por delante (ver *Agrupación*) | 0,75 o 0,6 |
+| `decimal` | `12.5`: especial entre episodios; temporada 0 y sin número (D-053) | 0,5 |
+| `extra` | `NCOP`, `NCED` o `Creditless` en el nombre: es un extra (D-054) | 0,9 |
 | `pelicula` | Sin número de episodio y con año: se trata como película | 0,8 |
 | `sin-numero` | Sin número ni año | 0,5 |
 
 Un número que es un año (`1989`) o una resolución (`1080p`) no cuenta como episodio, y un rango
-solo vale si es corto (`001-002`, no el `1-2` de *Ranma 1-2*).
+solo vale si es corto (`001-002`, no el `1-2` de *Ranma 1-2*). Un sufijo de copia al final
+(` (1)`, `_2`) no cuenta si el nombre tiene otro número (D-052): `10 Submarinista (1).mkv` es el 10,
+pero `Serie_2.mkv` sigue siendo el 2.
 
 Las carpetas de temporada (`Temporada 2`, `Season 02`, `S2`, `T2`, `Saison`, `Stagione`) aportan la
-temporada; las de especiales (`Specials`, `Especiales`, `Extras`, `OVA`, `Season 0`) la temporada 0.
+temporada; las de especiales (`Specials`, `Especiales`, `OVA`, `Season 0`) la temporada 0. Las de
+extras (`Extras`, `Featurettes`, `Trailers`, `Behind the Scenes`, `Deleted Scenes`, `Interviews`,
+`Bonus`, `Making of`) no son una temporada: lo que tienen dentro directamente son extras
+(`carpeta-extras`, D-054).
 
 ### Etiquetas
 
@@ -60,13 +67,29 @@ subtítulos: idioma (`ca`, `es`, `es-419`, `en`, `ja`, `fr`, `de`, `it`, `pt`) y
 
 `services/grouping.py` (D-027, D-028) reparte los vídeos en **series × variantes**:
 
-1. La carpeta del grupo es la del vídeo, subiendo mientras sea una carpeta de temporada.
+1. La carpeta del grupo es la del vídeo, subiendo mientras sea una carpeta de temporada o la
+   carpeta de extras que lo contiene.
 2. Si el nombre de esa carpeta, sin etiquetas ni años, queda vacío o sus palabras ya están en el
    del padre, la **serie es el padre** y la carpeta aporta la **variante**
    (`Dragon Ball Z/HD` → serie *Dragon Ball Z*, variante *HD*).
 3. Si no, la carpeta es la serie y sus etiquetas, la variante (`dragonball HD`).
-4. En carpetas planas, vídeos con títulos distintos se separan por título.
+4. En carpetas planas, los vídeos sueltos con títulos distintos se separan por título. Los de las
+   subcarpetas de temporada y de especiales de una carpeta con nombre de serie son de esa serie,
+   aunque su título sea otro (`Serie (2010)/Specials/Serie x2 - 04.5.mp4`, D-055).
 5. Las carpetas antecesoras aportan contexto, por ejemplo el idioma (`anime catala`).
+6. Si una serie tiene dos carpetas con la misma temporada (`Season 01` y `Season 01 Catala`), la
+   que lleva etiquetas aporta una variante (`ca`). Una temporada sola con etiquetas
+   (`Season 2 [720p]`) no crea variante (D-056).
+
+**Número inicial por consenso (D-052).** Antes de agrupar, se mira cada carpeta: si tiene al menos
+3 vídeos que empiezan por un número y esos números son distintos en al menos el 80 % de ellos, el
+número inicial es el episodio de todos los que se habían leído como número suelto. Así
+`06 La batalla de Ciutat-3.mkv` es el 6 y no el 3. Si todos empiezan igual (`86 Vuitanta 01`,
+`86 Vuitanta 02`), el número es del título y no cambia nada.
+
+**Extras (D-054).** Van al grupo de la serie de su carpeta (o a su película, si solo hay una) con
+rol `extra`. No se identifican, no se mapean, no se analizan con `ffprobe` y no cuentan como
+episodios. Si la carpeta no tiene ningún grupo, el vídeo se trata como película.
 
 Los subtítulos e imágenes van con los vídeos de su carpeta. Lo que edita el usuario (nombre,
 variante, uniones y separaciones) queda con su autor y no se pisa al reanalizar.

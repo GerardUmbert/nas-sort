@@ -1,0 +1,58 @@
+# Librería ya ordenada (estilo Sonarr) con los casos que confundían al análisis: números dentro del
+# título, sufijos de copia, especiales `12.5`, extras y una temporada doblada en otra carpeta.
+# Nombres inventados que imitan patrones reales.
+name: organized
+tree:
+  "Robots del Demà (1995)":
+    "Season 01":
+      "01 La invasió [1080p].mkv": 1G
+      "02 Un sostre desconegut [1080p].mkv": 1G
+      "03 El telèfon que no sona [1080p].mkv": 1G
+      "04 Pluja després de la fugida [1080p].mkv": 1G
+      "05 Més enllà del cor - Part I [1080p].mkv": 1G
+      "06 La batalla de Ciutat-3 - Part II [1080p].mkv": 1G
+      "07 La creació humana [1080p].mkv": 1G
+      "08 Arriba la Nora [1080p]_2.mkv": 1G
+      "08 Arriba la Nora [1080p]_2.ca.srt": 30K
+      "09 Dos cors a l'uníson [1080p].mkv": 1G
+      "10 Submarinista [1080p] (1).mkv": 1G
+      "11 El dia que Ciutat 3 es va aturar [1080p].mkv": 1G
+      "12 El valor d'un miracle [1080p].mkv": 1G
+  "86 Vuitanta (2021)":
+    "Season 01":
+      "86 Vuitanta 01.mkv": 1G
+      "86 Vuitanta 02.mkv": 1G
+      "86 Vuitanta 03.mkv": 1G
+  "07 Fantasma (2008)":
+    "07 Fantasma - 01.mkv": 1G
+    "07 Fantasma - 02.mkv": 1G
+    "07 Fantasma - 03.mkv": 1G
+  "Ciutat Nocturna (2010)":
+    "Season 01":
+      "Ciutat Nocturna - S01E01 - Benvinguts [HDTV-1080p].mkv": 1G
+      "Ciutat Nocturna - S01E02 - El genet sense cap [HDTV-1080p].mkv": 1G
+      "Ciutat Nocturna - S01E12 - Final [HDTV-1080p].mkv": 1G
+    "Specials":
+      "[Grup] Ciutat Nocturna - 12.5 (BD 1280x720 x265 10bit AAC).mp4": 300M
+      "[Grup] Ciutat Nocturna x2 - 04.5 (BD 1280x720 x265 10bit AAC).mp4": 300M
+      "[Grup] Ciutat Nocturna x2 - 13.5 (BD 1280x720 x265 10bit AAC).mp4": 300M
+  "Fortalesa de Ferro (2016)":
+    "Season 01":
+      "Fortalesa de Ferro - S01E01 - Cadàvers espantats Bluray-1080p.mkv": 1G
+      "Fortalesa de Ferro - S01E02 - La nit sense fi Bluray-1080p.mkv": 1G
+      "Fortalesa de Ferro - S01E03 - Pregària Bluray-1080p.mkv": 1G
+      "[DB]Fortalesa de Ferro_-_NCED_(10bit_BD1080p_x265).mkv": 100M
+    "Extras":
+      "[DB]Fortalesa de Ferro Movie 1 Llum_-_01_(10bit_BD1080p_x265).mkv": 2G
+      "[DB]Fortalesa de Ferro Movie 2 Vida_-_02_(10bit_BD1080p_x265).mkv": 2G
+      "[DB]Fortalesa de Ferro_-_NCOP01_(10bit_BD1080p_x265).mkv": 100M
+      "[DB]Fortalesa de Ferro_-_NCOP01_(10bit_BD1080p_x265).en.ass": 10K
+  "Abril Mentider (2014)":
+    "Season 01":
+      "Abril Mentider (2014) - S01E01 - Monòton [HDTV-1080p].mkv": 1G
+      "Abril Mentider (2014) - S01E02 - Al camp [HDTV-1080p].mkv": 1G
+      "Abril Mentider (2014) - S01E01 - Monòton [HDTV-1080p].en.srt": 30K
+    "Season 01 Catala":
+      "Abril Mentider (2014) - S01E01 - Monòton.mp4": 800M
+      "Abril Mentider (2014) - S01E02 - Al camp.mp4": 800M
+      "Abril Mentider (2014) - S01E01 - Monòton.ca.srt": 30K

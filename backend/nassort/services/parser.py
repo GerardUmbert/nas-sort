@@ -13,7 +13,7 @@ from typing import Any
 
 from nassort.services.media_types import SUBTITLE, split_ext
 
-PARSER_VERSION = 1
+PARSER_VERSION = 2
 
 # ---------------------------------------------------------------- etiquetas
 
@@ -144,8 +144,20 @@ _SEASON_FOLDER_RE = re.compile(
     r"(?i)^(?:temporada|temp\.?|season|saison|stagione|serie|s|t)\s?(?P<s>\d{1,2})$"
 )
 _SPECIALS_FOLDER_RE = re.compile(
-    r"(?i)^(?:specials?|especial(?:s|es)?|extras?|ova'?s?|oav'?s?|season\s?0+|temporada\s?0+)$"
+    r"(?i)^(?:specials?|especial(?:s|es)?|ova'?s?|oav'?s?|season\s?0+|temporada\s?0+)$"
 )
+# Carpetas de extras de Jellyfin (D-054): lo que hay dentro no son episodios.
+_EXTRAS_FOLDER_RE = re.compile(
+    r"(?i)^(?:extras?|featurettes?|trailers?|behind[ ._-]the[ ._-]scenes|deleted[ ._-]scenes"
+    r"|interviews?|bonus|making[ ._-]of)$"
+)
+_EXTRA_TOKEN_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9])(?:NC[ ._-]?(?:OP|ED)|creditless)(?:[ ._-]?\d{1,2})?(?![A-Za-z])"
+)
+# Sufijo de copia de un gestor de descargas o del sistema (D-052): `… (1)`, `…_2`.
+_COPY_SUFFIX_RE = re.compile(r"(?:\s*\(\d\)|_\d)\s*$")
+# Episodio decimal (D-053): `12.5` es un recopilatorio o especial entre episodios.
+_DECIMAL_RE = re.compile(r"(?<![\dA-Za-z.])(?P<n>\d{1,4})\.5(?![\dA-Za-z])")
 
 
 @dataclass
@@ -164,7 +176,7 @@ class Parsed:
     rule: str = "ninguna"
     confidence: float = 0.0
     is_sample: bool = False
-    media_type: str = "unknown"  # episode | movie | unknown
+    media_type: str = "unknown"  # episode | movie | extra | unknown
 
     def as_dict(self) -> dict[str, Any]:
         return dict(self.__dict__)
@@ -180,6 +192,7 @@ class FolderInfo:
     season: int | None
     is_season: bool
     is_variant_only: bool
+    is_extras: bool = False
 
 
 # ---------------------------------------------------------------- utilidades
@@ -303,17 +316,50 @@ def split_subtitle_suffix(stem: str) -> tuple[str, str | None, list[str]]:
     return stem, lang, flags
 
 
-def parse_filename(filename: str) -> Parsed:
+def _stem_of(filename: str) -> tuple[str, str]:
     ext = split_ext(filename)
     stem = filename[: -(len(ext) + 1)] if ext else filename
+    return stem, ext
+
+
+def _strip_copy_suffix(stem: str) -> str:
+    """`Serie 10 (1)` → `Serie 10`; `Serie_2` se queda igual (no queda otro número)."""
+    m = _COPY_SUFFIX_RE.search(stem)
+    if m and re.search(r"\d", stem[: m.start()]):
+        return stem[: m.start()]
+    return stem
+
+
+def leading_number(filename: str) -> int | None:
+    """Número con el que empieza el nombre (sin etiquetas ni grupo de fansub), si lo hay."""
+    stem, ext = _stem_of(filename)
+    if ext in SUBTITLE:
+        stem = split_subtitle_suffix(stem)[0]
+    _, text = extract_tags(_strip_copy_suffix(stem))
+    m = _NUMBER_RE.match(text.lstrip(" ._-"))
+    if not m or (len(m.group("n")) == 4 and _YEAR_RE.fullmatch(m.group("n"))):
+        return None
+    return int(m.group("n"))
+
+
+def parse_filename(filename: str, *, prefer_leading: bool = False) -> Parsed:
+    """`prefer_leading`: la carpeta numera por delante (D-052); el número inicial gana."""
+    stem, ext = _stem_of(filename)
     p = Parsed()
     if ext in SUBTITLE:
         stem, p.sub_lang, p.sub_flags = split_subtitle_suffix(stem)
+    stem = _strip_copy_suffix(stem)
     tags, text = extract_tags(stem)
     p.tags = tags
     p.is_sample = "Sample" in tags.get("edition", []) or bool(
         re.search(r"(?i)(?:^|[ ._-])sample(?:$|[ ._-])", stem)
     )
+
+    extra = _EXTRA_TOKEN_RE.search(text)
+    if extra:  # opening o ending sin créditos (D-054)
+        p.title = clean_title(_strip_year(text[: extra.start()])[0]) or None
+        p.media_type, p.rule, p.confidence = "extra", "extra", 0.9
+        return p
 
     for name, rx, conf in _RULES:
         m = rx.search(text)
@@ -338,6 +384,13 @@ def parse_filename(filename: str) -> Parsed:
         _finish(p, before, after)
         return p
 
+    decimal = _DECIMAL_RE.search(text)
+    if decimal:  # `12.5`: especial sin número (D-053)
+        p.season = 0
+        p.rule, p.confidence = "decimal", 0.5
+        _finish(p, text[: decimal.start()], text[decimal.end() :])
+        return p
+
     # Absoluto: número suelto que no es año ni resolución.
     candidates = []
     for m in _NUMBER_RE.finditer(text):
@@ -350,8 +403,10 @@ def parse_filename(filename: str) -> Parsed:
     if candidates:
         dash = [m for m in candidates if re.search(r"-\s*$", text[: m.start()])]
         m = dash[0] if dash else candidates[-1]
-        if m.start() == 0 or not clean_title(text[: m.start()]):
-            m = candidates[0]
+        first = candidates[0]
+        leads = not clean_title(text[: first.start()])
+        if m.start() == 0 or not clean_title(text[: m.start()]) or (prefer_leading and leads):
+            m = first
         n = int(m.group("n"))
         end = int(m.group("end")) if m.group("end") else None
         if end is not None and not (n < end <= n + 12):
@@ -360,7 +415,7 @@ def parse_filename(filename: str) -> Parsed:
         p.absolute_end = end if end and end > n else None
         p.rule = "absoluto" if len(candidates) == 1 else "absoluto-ambiguo"
         p.confidence = 0.75 if len(candidates) == 1 else 0.6
-        if m.start() == 0:
+        if m.start() == 0 or (prefer_leading and m is first):
             p.rule = "numero-inicial"
         _finish(p, text[: m.start()], text[m.end() :])
         return p
@@ -400,7 +455,8 @@ def parse_folder(name: str) -> FolderInfo:
         season, is_season = 0, True
     words = norm_words(title)
     is_variant_only = not words and (bool(tags) or year is not None)
-    return FolderInfo(name, title, words, tags, year, season, is_season, is_variant_only)
+    is_extras = not is_season and bool(_EXTRAS_FOLDER_RE.match(title))
+    return FolderInfo(name, title, words, tags, year, season, is_season, is_variant_only, is_extras)
 
 
 def variant_label(tags: dict[str, list[str]], year: int | None, extra: list[str] = ()) -> str:
@@ -415,6 +471,10 @@ def variant_label(tags: dict[str, list[str]], year: int | None, extra: list[str]
 
 def resolve_with_context(p: Parsed, folders: list[FolderInfo]) -> Parsed:
     """Completa el resultado del fichero con la temporada de su carpeta."""
+    if folders and folders[-1].is_extras:  # carpeta de extras (D-054)
+        p.season = p.episode = p.episode_end = p.absolute = p.absolute_end = None
+        p.media_type, p.rule, p.confidence = "extra", "carpeta-extras", 0.9
+        return p
     season_folder = next((f for f in reversed(folders) if f.is_season), None)
     if season_folder is None or p.season is not None:
         return p

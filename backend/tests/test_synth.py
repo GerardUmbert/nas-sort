@@ -23,7 +23,9 @@ def test_tamanos():
     assert parse_size(None) == 0
 
 
-@pytest.mark.parametrize("tree", ["dragon-ball.yaml", "edge-cases.yaml", "flat-movies.yaml"])
+@pytest.mark.parametrize(
+    "tree", ["dragon-ball.yaml", "edge-cases.yaml", "flat-movies.yaml", "organized.yaml"]
+)
 def test_genera_y_verifica(tmp_path, tree):
     files = load_yaml(TREES / tree)
     manifest = materialize(files, tmp_path / "out")
