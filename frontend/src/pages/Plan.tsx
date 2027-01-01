@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, formatBytes, formatCount, qs } from "../api";
 import { useApi, waitForJob } from "../hooks";
+import { errorText } from "./Runs";
 
 type PlanRow = {
   id: number;
@@ -162,6 +163,7 @@ function PlanDetail({ id }: { id: number }) {
         ))}
         <span className="muted">· el .sh hace lo mismo con ln -s y nunca sobrescribe.</span>
       </p>
+      <ApplyBox plan={p} />
 
       <h2>Carpetas</h2>
       <label>
@@ -194,6 +196,92 @@ function PlanDetail({ id }: { id: number }) {
       </table>
       {(prefix || problems) && <OpsTable planId={id} prefix={prefix} problems={problems} />}
     </section>
+  );
+}
+
+type Check = { id: string; ok: boolean; level: "error" | "warning" | "info"; message: string };
+type Preflight = { ok: boolean; ops: number; dest: string | null; checks: Check[] };
+
+function ApplyBox({ plan }: { plan: PlanRow }) {
+  const [pf, setPf] = useState<Preflight | null>(null);
+  const [confirm, setConfirm] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [job, setJob] = useState<number | null>(null);
+
+  const check = async () => {
+    setMsg(null);
+    setConfirm("");
+    try {
+      setPf(await api.post<Preflight>(`/api/plans/${plan.id}/preflight`));
+    } catch (e) {
+      setMsg(errorText(e));
+    }
+  };
+  const apply = async () => {
+    setMsg("Aplicando…");
+    try {
+      const r = await api.post<{ job_id: number }>(`/api/plans/${plan.id}/execute`, { confirm: Number(confirm) });
+      setJob(r.job_id);
+      const done = await waitForJob(r.job_id);
+      setMsg(done.status === "done" ? done.message : (done.error ?? done.status));
+      setPf(null);
+    } catch (e) {
+      setMsg(errorText(e));
+    } finally {
+      setJob(null);
+    }
+  };
+  const cancel = async () => {
+    if (job != null) await api.del(`/api/jobs/${job}`).catch(() => undefined);
+  };
+
+  return (
+    <div className="box">
+      <h2>Aplicar</h2>
+      <p className="muted">
+        Crea en el destino las carpetas, los enlaces y las copias del plan a través del FS Guard: nunca
+        sobrescribe, nunca toca los originales y todo queda en el journal para poder deshacerlo desde{" "}
+        <a href="#/ejecuciones">Ejecuciones</a>.
+      </p>
+      <button type="button" onClick={() => void check()} disabled={job != null}>
+        Comprobar antes de aplicar
+      </button>
+      {pf && (
+        <>
+          <ul className="checks">
+            {pf.checks.map((c) => (
+              <li key={c.id} className={c.ok ? (c.level === "info" ? "muted" : "") : c.level === "error" ? "error" : "warn"}>
+                {c.ok ? "✓" : c.level === "error" ? "✗" : "!"} {c.message}
+              </li>
+            ))}
+          </ul>
+          {pf.ok ? (
+            <div className="row">
+              <label>
+                Escribe {pf.ops} para aplicar {formatCount(pf.ops)} operaciones{" "}
+                <input value={confirm} onChange={(e) => setConfirm(e.target.value)} size={8} inputMode="numeric" />
+              </label>
+              <button
+                type="button"
+                className="danger"
+                disabled={job != null || Number(confirm) !== pf.ops}
+                onClick={() => void apply()}
+              >
+                Aplicar en {pf.dest}
+              </button>
+              {job != null && (
+                <button type="button" onClick={() => void cancel()}>
+                  Cancelar
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="error">Corrige lo marcado con ✗ para poder aplicar.</p>
+          )}
+        </>
+      )}
+      {msg && <p>{msg}</p>}
+    </div>
   );
 }
 

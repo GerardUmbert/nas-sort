@@ -1,0 +1,169 @@
+import { useState } from "react";
+import { api, formatCount, qs } from "../api";
+import { useApi, waitForJob } from "../hooks";
+import { errorText } from "./Runs";
+
+type State = "ok" | "broken" | "changed" | "missing" | "repaired";
+
+type Health = {
+  run_id: number;
+  seq: number;
+  dst_path: string;
+  target: string;
+  state: State;
+  candidate_file_id: number | null;
+  candidate_path: string | null;
+  checked_at: string;
+};
+
+type Page = {
+  items: Health[];
+  next_after: [number, number] | null;
+  counts: Record<State, number>;
+  checked_at: string | null;
+};
+
+const LABEL: Record<State, string> = {
+  ok: "bien",
+  broken: "rotos",
+  changed: "cambiados",
+  missing: "desaparecidos",
+  repaired: "reparados",
+};
+
+const HELP: Record<State, string> = {
+  ok: "El enlace apunta a su original y el original existe.",
+  broken: "El original ya no está en esa ruta (se movió o se renombró fuera de nas-sort).",
+  changed: "En esa ruta ya no está nuestro enlace: alguien lo cambió. No se toca.",
+  missing: "El enlace ya no existe.",
+  repaired: "Reparado en esta sesión de comprobación.",
+};
+
+export function LinksPage() {
+  const [state, setState] = useState<State>("broken");
+  const url = `/api/links${qs({ state, limit: 500 })}`;
+  const page = useApi<Page>(url, [url]);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+
+  const run = async (label: string, call: () => Promise<{ job_id: number }>) => {
+    setBusy(true);
+    setMsg(label);
+    try {
+      const r = await call();
+      const job = await waitForJob(r.job_id);
+      setMsg(job.status === "done" ? job.message : (job.error ?? job.status));
+      setChosen({});
+      page.reload();
+    } catch (e) {
+      setMsg(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const check = () => run("Comprobando enlaces…", () => api.post("/api/links/check"));
+  const key = (h: Health) => `${h.run_id}:${h.seq}`;
+  const items = page.data?.items ?? [];
+  const selected = items.filter((h) => chosen[key(h)] && h.candidate_path);
+  const repair = () =>
+    run("Reparando…", () =>
+      api.post("/api/links/repair", { items: selected.map((h) => ({ run_id: h.run_id, seq: h.seq })) }),
+    );
+
+  const counts = page.data?.counts;
+  return (
+    <section>
+      <h1>Salud de enlaces</h1>
+      <p className="muted">
+        Comprueba que cada enlace creado sigue llegando a su original. Si un original se movió o se renombró
+        fuera de nas-sort, se busca en el último escaneo (mismo inodo, o mismo nombre y tamaño) y se propone
+        repararlo. Reparar es una ejecución más: queda registrada y se puede deshacer.
+      </p>
+      <p className="warn">
+        Comprobar mira cada original, así que puede despertar los discos del array. Reescanea antes los orígenes
+        para que los candidatos estén al día.
+      </p>
+      <div className="row">
+        <button type="button" disabled={busy} onClick={() => void check()}>
+          Comprobar enlaces
+        </button>
+        {page.data?.checked_at && (
+          <span className="muted">Última comprobación: {page.data.checked_at.slice(0, 16).replace("T", " ")}</span>
+        )}
+        {msg && <span>{msg}</span>}
+      </div>
+      {counts && (
+        <p role="tablist" aria-label="Estado">
+          {(Object.keys(LABEL) as State[]).map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="tab"
+              aria-selected={state === s}
+              className={state === s ? "pill active" : "pill"}
+              onClick={() => setState(s)}
+              title={HELP[s]}
+            >
+              {formatCount(counts[s] ?? 0)} {LABEL[s]}
+            </button>
+          ))}
+        </p>
+      )}
+      <p className="muted">{HELP[state]}</p>
+      {page.error && <p className="error">{page.error}</p>}
+      {state === "broken" && items.length > 0 && (
+        <div className="row">
+          <button type="button" disabled={busy || selected.length === 0} onClick={() => void repair()}>
+            Reparar {selected.length} seleccionado(s)
+          </button>
+          <button
+            type="button"
+            className="link"
+            onClick={() => setChosen(Object.fromEntries(items.filter((h) => h.candidate_path).map((h) => [key(h), true])))}
+          >
+            Seleccionar todos los que tienen candidato
+          </button>
+        </div>
+      )}
+      <table>
+        <thead>
+          <tr>
+            {state === "broken" && <th scope="col">Reparar</th>}
+            <th scope="col">Enlace</th>
+            <th scope="col">Original registrado</th>
+            {state === "broken" && <th scope="col">Candidato</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((h) => (
+            <tr key={key(h)}>
+              {state === "broken" && (
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Reparar ${h.dst_path}`}
+                    disabled={!h.candidate_path}
+                    checked={!!chosen[key(h)]}
+                    onChange={(e) => setChosen({ ...chosen, [key(h)]: e.target.checked })}
+                  />
+                </td>
+              )}
+              <td>
+                <code>{h.dst_path}</code> <a href={`#/ejecuciones/${h.run_id}`} className="muted">#{h.run_id}</a>
+              </td>
+              <td className="muted">
+                <code>{h.target}</code>
+              </td>
+              {state === "broken" && (
+                <td>{h.candidate_path ? <code>{h.candidate_path}</code> : <span className="muted">sin candidato</span>}</td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {page.data && items.length === 0 && <p className="muted">Nada en este estado.</p>}
+    </section>
+  );
+}

@@ -18,6 +18,7 @@ from nassort.api.library import router as library_router
 from nassort.api.metadata import router as metadata_router
 from nassort.api.plans import router as plans_router
 from nassort.api.routes import router
+from nassort.api.runs import router as runs_router
 from nassort.config import Settings, check_single_worker
 from nassort.db import Database
 from nassort.jobs import EventBus, JobManager
@@ -76,6 +77,7 @@ def create_app(settings: Settings | None = None, *, transport_factory=None) -> F
     app.include_router(groups_router)
     app.include_router(metadata_router)
     app.include_router(plans_router)
+    app.include_router(runs_router)
     app.state.settings = settings
 
     frontend = settings.frontend_dir

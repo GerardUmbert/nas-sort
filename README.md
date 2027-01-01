@@ -89,6 +89,28 @@ analiza su vídeo.
 - **Comprobación:** aunque estés en modo `write`, nas-sort **se niega a aplicar** si detecta que los
   originales están montados con escritura.
 
+### Aplicar, deshacer y reparar
+
+1. En el detalle de un plan, pulsa *Comprobar antes de aplicar*. Se comprueba:
+   - el modo de escritura;
+   - que los orígenes están en solo lectura;
+   - que el destino es escribible;
+   - que el plan no tiene conflictos;
+   - que los originales están montados;
+   - el espacio libre;
+   - una muestra de originales sin cambios.
+2. Para aplicar, escribe el número de operaciones. Al empezar se crea y se quita un enlace de
+   prueba. Después se aplica en lotes de 100: cada lote queda en el journal antes de tocar el disco,
+   y cada operación se verifica al terminar. Nunca se sobrescribe nada. Si un original ha cambiado
+   desde el escaneo, su operación falla y las demás siguen. Si el destino se llena, se para.
+3. En *Ejecuciones* puedes deshacer una ejecución entera o una sola carpeta. Primero ves qué se
+   quitaría. Solo se quita lo que sigue siendo nuestro; lo que alguien haya cambiado se conserva.
+4. Si el contenedor se reinicia a mitad, al arrancar mira el disco, cierra lo que quedó a medias y
+   no repite nada.
+5. *Salud de enlaces* detecta los enlaces rotos cuando un original se mueve o se renombra fuera de
+   nas-sort, y propone el fichero nuevo a partir del último escaneo. Comprobar puede despertar los
+   discos. Reparar es una ejecución más, y también se puede deshacer.
+
 ## Desarrollo
 
 Reglas para personas e IAs: [AGENTS.md](AGENTS.md). La más importante: **nunca probar contra

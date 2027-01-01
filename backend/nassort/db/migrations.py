@@ -273,6 +273,24 @@ LIBRARY: list[Step] = [
         "ALTER TABLE plan_ops ADD COLUMN warning TEXT",
         "CREATE INDEX plan_ops_conflict ON plan_ops(plan_id, conflict, seq)",
     ],
+    # 6: salud de enlaces (add-link-execution, D-038)
+    [
+        """CREATE TABLE link_health (
+            run_id INTEGER NOT NULL,
+            seq INTEGER NOT NULL,
+            dst_path TEXT NOT NULL,
+            target TEXT NOT NULL,
+            state TEXT NOT NULL
+                CHECK (state IN ('ok', 'broken', 'changed', 'missing', 'repaired')),
+            candidate_file_id INTEGER REFERENCES files(id),
+            candidate_path TEXT,
+            checked_at TEXT NOT NULL,
+            PRIMARY KEY (run_id, seq)
+        )""",
+        "CREATE INDEX link_health_state ON link_health(state, run_id, seq)",
+        "CREATE INDEX files_size ON files(size)",
+        "CREATE INDEX files_ino ON files(ino)",
+    ],
 ]
 
 JOURNAL: list[Step] = [
@@ -304,6 +322,15 @@ JOURNAL: list[Step] = [
             ts TEXT NOT NULL,
             UNIQUE (run_id, seq)
         )""",
+    ],
+    # 2: ejecución (add-link-execution, D-037..D-039)
+    [
+        "ALTER TABLE runs ADD COLUMN source_run_id INTEGER REFERENCES runs(id)",
+        "ALTER TABLE runs ADD COLUMN dest_root TEXT",
+        "ALTER TABLE runs ADD COLUMN note TEXT",
+        "CREATE INDEX ops_state ON ops(state, run_id, seq)",
+        "CREATE INDEX ops_dst ON ops(dst_path)",
+        "CREATE INDEX runs_plan ON runs(plan_id, id)",
     ],
 ]
 

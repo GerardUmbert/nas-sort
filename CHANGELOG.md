@@ -3,6 +3,17 @@
 Las versiones siguen [SemVer](https://semver.org/lang/es/). Cada tag `vX.Y.Z` publica su sección
 como notas de la GitHub Release.
 
+## [0.2.0]
+
+- Aplicar un plan desde la interfaz. Antes se hace un preflight con enlace de prueba, y hay que
+  confirmar con el número de operaciones. Todo pasa por el FS Guard, con journal en lotes
+  durables, y se verifica en disco.
+- Deshacer una ejecución entera o una carpeta, con vista previa. Solo se quita lo que sigue
+  siendo de nas-sort.
+- Recuperación al arrancar tras una caída, sin repetir nada.
+- Salud de enlaces: detecta los enlaces rotos cuando un original se mueve fuera de nas-sort,
+  propone un candidato y los repara de forma deshacible.
+
 ## [0.1.0]
 
 - Contenedor para Unraid con interfaz web, en modo solo lectura por defecto. Los originales se

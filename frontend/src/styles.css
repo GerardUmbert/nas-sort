@@ -276,3 +276,27 @@ button.link {
   font: inherit;
   text-align: left;
 }
+
+button.pill {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  margin-right: 0.4rem;
+  cursor: pointer;
+}
+
+button.pill.active {
+  background: #1f2937;
+  border-color: #1f2937;
+  color: #fff;
+}
+
+ul.checks {
+  list-style: none;
+  padding-left: 0;
+}
+
+ul.checks li {
+  padding: 0.15rem 0.4rem;
+  margin: 0.15rem 0;
+  border-radius: 4px;
+}

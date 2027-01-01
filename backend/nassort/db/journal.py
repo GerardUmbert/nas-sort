@@ -54,9 +54,18 @@ class JsonlLog:
         )
 
     def append(self, event: dict[str, Any]) -> None:
-        line = (json.dumps(event, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+        self.append_many([event])
+
+    def append_many(self, events: list[dict[str, Any]]) -> None:
+        """Añade varias líneas con un solo fsync."""
+        data = b"".join(
+            (json.dumps(e, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+            for e in events
+        )
         with self._lock:
-            os.write(self._fd, line)
+            view = memoryview(data)
+            while view:
+                view = view[os.write(self._fd, view) :]
             os.fsync(self._fd)
 
     def close(self) -> None:
@@ -83,15 +92,23 @@ class Journal:
         self.log = JsonlLog(jsonl_path)
 
     def start_run(
-        self, *, mode: str, plan_id: int | None, plan_hash: str | None, author: str
+        self,
+        *,
+        mode: str,
+        plan_id: int | None,
+        plan_hash: str | None,
+        author: str,
+        source_run_id: int | None = None,
+        dest_root: str | None = None,
+        note: str | None = None,
     ) -> int:
         ts = now_iso()
 
         def job(conn: sqlite3.Connection) -> int:
             cur = conn.execute(
-                "INSERT INTO runs(plan_id, plan_hash, mode, started_at, status, author)"
-                " VALUES (?, ?, ?, ?, 'running', ?)",
-                (plan_id, plan_hash, mode, ts, author),
+                "INSERT INTO runs(plan_id, plan_hash, mode, started_at, status, author,"
+                " source_run_id, dest_root, note) VALUES (?, ?, ?, ?, 'running', ?, ?, ?, ?)",
+                (plan_id, plan_hash, mode, ts, author, source_run_id, dest_root, note),
             )
             return int(cur.lastrowid)
 
@@ -104,6 +121,9 @@ class Journal:
                 "plan_id": plan_id,
                 "plan_hash": plan_hash,
                 "author": author,
+                "source_run_id": source_run_id,
+                "dest_root": dest_root,
+                "note": note,
                 "status": "running",
                 "ts": ts,
             }
@@ -121,31 +141,33 @@ class Journal:
 
     def record(self, rec: OpRecord) -> None:
         """Registra una operación (normalmente `pending` antes de tocar el disco)."""
-        if rec.state not in OP_STATES:
-            raise ValueError(f"Estado no válido: {rec.state}")
+        self.record_many([rec])
+
+    def record_many(self, recs: list[OpRecord]) -> None:
+        """Registra un lote: un fsync del `.jsonl` y una transacción en `journal.db`.
+
+        Vuelve cuando el lote es durable en los dos sitios, así que se puede tocar el disco.
+        """
+        if not recs:
+            return
+        for rec in recs:
+            if rec.state not in OP_STATES:
+                raise ValueError(f"Estado no válido: {rec.state}")
         ts = now_iso()
-        self.log.append({"ev": "op", **asdict(rec), "ts": ts})
+        self.log.append_many([{"ev": "op", **asdict(rec), "ts": ts} for rec in recs])
+        rows = [
+            (rec.run_id, rec.seq, rec.op, rec.src_path, rec.dst_path, rec.link_target, rec.size,
+             rec.mtime_ns, rec.content_hash, rec.state, rec.error, ts)
+            for rec in recs
+        ]  # fmt: skip
         self.writer.run(
-            lambda c: c.execute(
+            lambda c: c.executemany(
                 "INSERT INTO ops(run_id, seq, op, src_path, dst_path, link_target, size, mtime_ns,"
                 " content_hash, state, error, ts) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
                 " ON CONFLICT(run_id, seq) DO UPDATE SET state = excluded.state,"
                 " error = excluded.error, content_hash = COALESCE(excluded.content_hash,"
                 " ops.content_hash), ts = excluded.ts",
-                (
-                    rec.run_id,
-                    rec.seq,
-                    rec.op,
-                    rec.src_path,
-                    rec.dst_path,
-                    rec.link_target,
-                    rec.size,
-                    rec.mtime_ns,
-                    rec.content_hash,
-                    rec.state,
-                    rec.error,
-                    ts,
-                ),
+                rows,
             )
         )
 

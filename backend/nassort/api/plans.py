@@ -1,4 +1,4 @@
-"""Rutas de planes: generar, ver y exportar. Aplicar llega en la fase 5."""
+"""Rutas de planes: generar, ver y exportar. Aplicar está en `api/runs.py`."""
 
 from __future__ import annotations
 

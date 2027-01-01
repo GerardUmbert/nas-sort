@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import type { Status } from "./api";
 import { useActiveJobs, useApi } from "./hooks";
 import { SourcesPage } from "./pages/Sources";
+import { LinksPage } from "./pages/Links";
 import { PlanPage } from "./pages/Plan";
+import { RunsPage } from "./pages/Runs";
 import { ProposalsPage } from "./pages/Proposals";
 import { SeriesPage } from "./pages/Series";
 import { SettingsPage } from "./pages/Settings";
@@ -14,8 +16,8 @@ export const ROUTES: Route[] = [
   { id: "series", label: "Series", ready: true },
   { id: "propuestas", label: "Propuestas", ready: true },
   { id: "plan", label: "Plan", ready: true },
-  { id: "ejecuciones", label: "Ejecuciones", ready: false },
-  { id: "enlaces", label: "Salud de enlaces", ready: false },
+  { id: "ejecuciones", label: "Ejecuciones", ready: true },
+  { id: "enlaces", label: "Salud de enlaces", ready: true },
   { id: "ajustes", label: "Ajustes", ready: true },
 ];
 
@@ -97,6 +99,10 @@ function Page({ route, args, onChange }: { route: string; args: string[]; onChan
       return <ProposalsPage />;
     case "plan":
       return <PlanPage args={args} />;
+    case "ejecuciones":
+      return <RunsPage args={args} />;
+    case "enlaces":
+      return <LinksPage />;
     case "ajustes":
       return <SettingsPage />;
     default: {

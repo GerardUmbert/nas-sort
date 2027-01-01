@@ -61,21 +61,6 @@ def cancel_job(request: Request, job_id: int) -> dict[str, Any]:
     return {"id": job_id, "cancel_requested": True}
 
 
-@router.post("/api/plans/{plan_id}/execute")
-def execute_plan(request: Request, plan_id: int) -> dict[str, Any]:
-    st = _status(request).status()
-    if not st["can_apply"]:
-        raise HTTPException(
-            409,
-            {
-                "error": "No se puede aplicar",
-                "mode": st["mode"],
-                "warnings": st["warnings"],
-            },
-        )
-    raise HTTPException(501, "La ejecución de planes llega en la fase 5 (add-plan-execution)")
-
-
 @router.get("/api/events")
 async def events(request: Request, limit: int = Query(0, ge=0)) -> StreamingResponse:
     """Server-Sent Events. `limit` > 0 cierra tras N eventos (útil en pruebas)."""
