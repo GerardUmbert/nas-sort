@@ -62,6 +62,16 @@ symlinks a los originales y subtítulos/NFO como ficheros pequeños.
   - `python -m pytest -m stress` · prueba de estrés de BD
   - `ruff check . && ruff format --check .`
 
+## Documentación
+
+- Web y documentación de GitHub Pages en `docs/` (ver [docs/README.md](docs/README.md)):
+  `docs/site/` (inicio, funciones, instalación) y `docs/wiki/` (MkDocs: guía de uso y técnica).
+- Un cambio que se nota al usar nas-sort actualiza su página de `docs/wiki/content/guia/` (y
+  `docs/site/features.html` si cambia lo que hace). Un cambio interno, la de `tecnica/`.
+- La documentación describe lo que hace el código, no lo que se planeó: compruébalo en el código.
+- `python docs/build.py` construye con `--strict`; no debe quedar ningún aviso.
+- Se publica sola con los tags `v*.*.*`, nunca con commits.
+
 ## OpenSpec
 
 - Todo cambio de comportamiento pasa por `openspec/changes/<cambio>/` (proposal, design, specs,

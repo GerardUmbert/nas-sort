@@ -13,6 +13,10 @@ htmlcov/
 node_modules/
 frontend/dist/
 
+# Web de GitHub Pages construida (python docs/build.py)
+_site/
+.venv-docs/
+
 # Datos locales: nunca al repo
 *.db
 *.db-wal

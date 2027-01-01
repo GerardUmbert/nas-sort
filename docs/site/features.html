@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funciones — nas-sort</title>
+<meta name="description" content="Qué hace cada parte de nas-sort: fuentes, series e identificación, propuestas, plan, ejecuciones, salud de enlaces, calidad, reorganizar originales y MCP.">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="assets/icon.svg" alt="">nas-sort</a>
+  <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir el menú">
+    <span></span><span></span><span></span>
+  </button>
+  <nav class="site-nav" id="site-nav" aria-label="Secciones">
+    <a href="index.html">Inicio</a>
+    <a href="features.html" class="active">Funciones</a>
+    <a href="install.html">Instalación</a>
+    <a href="wiki/">Documentación</a>
+    <a href="wiki/referencia/changelog/">Cambios</a>
+  </nav>
+  <div class="site-actions">
+    <a class="btn" href="https://github.com/GerardUmbert/nas-sort">GitHub</a>
+  </div>
+</header>
+
+<main>
+  <h1 class="reveal">Funciones</h1>
+  <p class="lede reveal">Cada sección de la interfaz, en el orden en que la usarás. Nada escribe en disco hasta
+  que lo confirmas, y todo lo que escribe se puede deshacer.</p>
+
+  <div class="feature reveal">
+    <h2 id="fuentes">Fuentes</h2>
+    <div>
+      <p>Las carpetas de originales (solo lectura) y la carpeta de la librería ordenada. Para cada una, si es de
+      lectura o de escritura y si existe.</p>
+      <ul>
+        <li><strong>Escanear</strong>: solo metadatos (nombre, tamaño, fecha, inode), nunca abre un vídeo. Es
+        incremental y se puede frenar con una pausa entre carpetas para no cargar los discos.</li>
+        <li><strong>Inventario</strong>: sube un <code>inventario.tsv</code> generado con <code>find</code> en el
+        NAS. Todo el análisis y el plan funcionan sin montar nada.</li>
+        <li><strong>Explorador</strong>: el árbol del origen tal como quedó en el último escaneo.</li>
+        <li><strong>Pistas de Jellyfin</strong>: lo que tu Jellyfin ya sabe, solo de lectura, como ayuda para identificar.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="feature reveal">
+    <h2 id="series">Series</h2>
+    <div>
+      <p>La bandeja de obras detectadas: cada <em>grupo</em> es una variante de una serie o película
+      (<code>HD</code>, <code>SD</code>, <code>Català</code>, <code>Kai</code>…).</p>
+      <ul>
+        <li>Identificación automática contra TMDB y TheTVDB en los idiomas que elijas, con puntuación visible.</li>
+        <li>Corregir a mano: buscar la obra, elegir el orden de episodios (emisión, DVD, absoluto…), renombrar
+        la variante, unir o separar grupos, ignorar.</li>
+        <li><strong>Matriz episodios × variantes</strong>: qué episodios tiene cada variante, cuáles faltan,
+        duplicados y mapeos dudosos. Se puede asignar un fichero a un episodio a mano.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="feature reveal">
+    <h2 id="propuestas">Propuestas</h2>
+    <div>
+      <p>Lo que no está claro no se decide solo: identificaciones dudosas, asignaciones de episodio y cambios de
+      grupo esperan aquí. Pueden venir de las reglas automáticas o de un agente de IA, y se aceptan o rechazan
+      una a una.</p>
+    </div>
+  </div>
+
+  <div class="feature reveal">
+    <h2 id="plan">Plan</h2>
+    <div>
+      <p>La librería que se crearía, operación a operación, antes de escribir nada.</p>
+      <ul>
+        <li>Nombres que entiende Jellyfin: <code>Series/Título (año) [tmdbid-N]/Season 01/Título S01E01.mkv</code>
+        y <code>Movies/Título (año) [tmdbid-N]/</code>.</li>
+        <li>Subtítulos con su idioma (<code>.ca.srt</code>, <code>.es.forced.srt</code>), carátulas y NFO con el
+        identificador, para que Jellyfin no tenga que adivinar.</li>
+        <li>Dos layouts: una carpeta por variante, o variantes como versiones del mismo episodio.</li>
+        <li>Conflictos (dos ficheros al mismo destino, nombres demasiado largos) marcados y bloqueantes.</li>
+        <li>Exportar a CSV, JSON o <code>sh</code>. Los planes son deterministas: mismos datos, mismo hash.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="feature reveal">
+    <h2 id="aplicar">Aplicar y Ejecuciones</h2>
+    <div>
+      <p>Antes de aplicar se comprueba el modo, que los originales sigan en solo lectura, que el destino se pueda
+      escribir, el espacio libre y una muestra de originales sin cambios. Después se confirma con el número
+      de operaciones.</p>
+      <ul>
+        <li>Se aplica en lotes de 100, cada uno apuntado en el journal antes de tocar el disco y verificado al final.</li>
+        <li>Nunca sobrescribe. Si un original cambió desde el escaneo, esa operación falla y el resto sigue.</li>
+        <li><strong>Deshacer</strong> una ejecución entera o una sola carpeta, con vista previa: solo se quita
+        lo que sigue siendo de nas-sort.</li>
+        <li>Tras un reinicio a mitad, al arrancar se mira el disco y se cierra lo que quedó pendiente.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="feature reveal">
+    <h2 id="enlaces">Salud de enlaces</h2>
+    <div>
+      <p>Si un original se mueve o se renombra fuera de nas-sort, su symlink se rompe (el original no sufre nada).
+      Esta sección los encuentra, propone el fichero nuevo a partir del último escaneo (mismo inode, o mismo
+      tamaño y nombre) y los repara con una ejecución más, que también se puede deshacer.</p>
+    </div>
+  </div>
+
+  <div class="feature reveal">
+    <h2 id="calidad">Calidad y versiones</h2>
+    <div>
+      <p><code>ffprobe</code> bajo demanda: resolución, códec, tasa de bits y pistas de audio y subtítulos de cada
+      vídeo. La tabla <em>Por episodio</em> marca la mejor versión y lo que falta en cada variante. Con el layout
+      de versiones, Jellyfin muestra <code>1080p</code> y <code>480p</code> como versiones del mismo episodio.</p>
+    </div>
+  </div>
+
+  <div class="feature reveal">
+    <h2 id="reorganizar">Reorganizar originales</h2>
+    <div>
+      <p>Opcional y a propósito: cuando la librería de enlaces ya está como quieres, mueve los ficheros
+      <strong>reales</strong> a la misma estructura, dentro de una subcarpeta del mismo origen, y vuelve a apuntar
+      cada enlace. Solo con <code>rename</code> dentro del mismo share: no copia datos, no sobrescribe y se para si
+      un movimiento cambiaría de disco. Necesita el modo <code>reorganize</code> y montar el origen con escritura,
+      y se deshace entero.</p>
+    </div>
+  </div>
+
+  <div class="feature reveal">
+    <h2 id="mcp">Agentes de IA (MCP)</h2>
+    <div>
+      <p>Un servidor MCP en <code>/mcp</code>, con token, para que un agente maneje nas-sort por ti:</p>
+      <ul>
+        <li>Siempre: leer todo y proponer (identificaciones, episodios, cambios de grupo, planes sin aplicar).</li>
+        <li>Con permiso: lanzar escaneos y análisis y decidir propuestas.</li>
+        <li>Con permiso: aplicar, deshacer y reparar, con el mismo preflight y la misma confirmación que tú.</li>
+        <li>Con permiso: mover los originales en modo <code>reorganize</code>.</li>
+      </ul>
+      <p>Nunca puede cambiar ajustes, el modo ni el token. Todo queda con autor <code>ai</code>.</p>
+    </div>
+  </div>
+
+  <h2 class="reveal">De un vistazo</h2>
+  <div class="table-scroll reveal">
+    <table>
+      <thead><tr><th>Qué</th><th>Cómo</th></tr></thead>
+      <tbody>
+        <tr><td>Despliegue</td><td>Un contenedor, un puerto (8737), plantilla de Unraid; interfaz web incluida</td></tr>
+        <tr><td>Originales</td><td>Montados en solo lectura; los vídeos se enlazan, no se copian</td></tr>
+        <tr><td>Qué se copia</td><td>Solo subtítulos y carátulas (hasta 20 MB cada uno) y los NFO que se generan</td></tr>
+        <tr><td>Metadatos</td><td>TMDB y TheTVDB (claves propias), pistas de Jellyfin opcionales</td></tr>
+        <tr><td>Tipos</td><td>Series, anime (numeración absoluta) y películas</td></tr>
+        <tr><td>Datos</td><td>SQLite en <code>/config</code>: librería, caché de metadatos y journal</td></tr>
+        <tr><td>Modos</td><td><code>readonly</code> (por defecto), <code>write</code> y <code>reorganize</code></td></tr>
+        <tr><td>Acceso remoto</td><td>Rutas relativas: funciona por IP, por Tailscale o por MagicDNS</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="callout reveal">
+    Cómo se hace cada cosa, paso a paso: <a href="wiki/guia/primeros-pasos/">guía de uso</a>. Cómo funciona por
+    dentro: <a href="wiki/tecnica/arquitectura/">documentación técnica</a>.
+  </div>
+</main>
+
+<footer class="site-footer">
+  nas-sort · <a href="https://github.com/GerardUmbert/nas-sort">código en GitHub</a> ·
+  <a href="wiki/">documentación técnica</a>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

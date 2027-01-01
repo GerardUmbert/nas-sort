@@ -10,7 +10,10 @@ nas-sort crea en el pool (SSD) una librería paralela:
 
 Se puede deshacer todo: cada operación queda registrada en un journal.
 
-> Estado: fase 0 (cimientos). Todavía no escanea ni ordena nada. Ver [docs/PLAN.md](docs/PLAN.md).
+**Documentación:** [web](https://gerardumbert.github.io/nas-sort/) ·
+[guía de uso](https://gerardumbert.github.io/nas-sort/wiki/guia/) ·
+[documentación técnica](https://gerardumbert.github.io/nas-sort/wiki/tecnica/). Las fuentes
+están en [`docs/`](docs/README.md) y se publican con cada versión.
 
 ## Cómo funciona
 
@@ -18,9 +21,9 @@ Se puede deshacer todo: cada operación queda registrada en un journal.
 /mnt/user/media/anime catala/dragon ball/Dragon Ball Z/SD/01.avi    ← original (solo lectura)
                 ▲
                 │ symlink
-/mnt/cache/nas-sort/Series/Dragon Ball Z (1989)/Season 01/
-    Dragon Ball Z - S01E01 [SD].avi  →  /mnt/user/media/.../SD/01.avi
-    Dragon Ball Z - S01E01 [SD].ca.srt   (copia pequeña)
+/mnt/cache/nas-sort/Series/Dragon Ball Z (1989) [tmdbid-N] - SD/Season 01/
+    Dragon Ball Z S01E01.avi     →  /mnt/user/media/.../SD/01.avi
+    Dragon Ball Z S01E01.ca.srt     (copia pequeña)
 ```
 
 Jellyfin lee la librería del pool. Los symlinks solo ocupan bytes, y el árbol de carpetas vive en

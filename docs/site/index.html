@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nas-sort — ordena tu librería para Jellyfin sin tocar los originales</title>
+<meta name="description" content="Contenedor para Unraid que ordena series, anime y películas para Jellyfin creando una librería paralela de symlinks. Los originales no se mueven, y todo se puede deshacer.">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="assets/icon.svg" alt="">nas-sort</a>
+  <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir el menú">
+    <span></span><span></span><span></span>
+  </button>
+  <nav class="site-nav" id="site-nav" aria-label="Secciones">
+    <a href="index.html" class="active">Inicio</a>
+    <a href="features.html">Funciones</a>
+    <a href="install.html">Instalación</a>
+    <a href="wiki/">Documentación</a>
+    <a href="wiki/referencia/changelog/">Cambios</a>
+  </nav>
+  <div class="site-actions">
+    <a class="btn" href="https://github.com/GerardUmbert/nas-sort">GitHub</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1 class="reveal">Tu librería desordenada, lista para Jellyfin, sin mover un solo fichero</h1>
+    <p class="lede reveal">
+      nas-sort lee una librería de series, anime y películas con cualquier estructura, identifica cada obra
+      contra TMDB o TheTVDB y crea en el pool una <strong>librería paralela</strong> con los nombres que
+      entiende Jellyfin. Los vídeos son <em>symlinks</em> a los originales, que siguen donde estaban, intactos
+      y montados en solo lectura.
+    </p>
+    <div class="hero-actions reveal">
+      <a class="btn btn-primary" href="install.html">Empezar</a>
+      <a class="btn" href="wiki/guia/primeros-pasos/">Guía paso a paso</a>
+      <a class="btn" href="features.html">Qué hace</a>
+    </div>
+    <div class="badge-row reveal">
+      <span class="badge">Docker</span>
+      <span class="badge">Unraid</span>
+      <span class="badge">Jellyfin</span>
+      <span class="badge">TMDB</span>
+      <span class="badge">TheTVDB</span>
+      <span class="badge">ffprobe</span>
+      <span class="badge">MCP para agentes de IA</span>
+      <span class="badge">Tailscale</span>
+    </div>
+  </section>
+
+  <div class="compare reveal">
+    <figure>
+      <figcaption>Antes: los originales, tal como están</figcaption>
+      <pre><code>/mnt/user/media/anime catala/
+  dragon ball/
+    Dragon Ball Z/
+      HD/Bola de Drac Z 001.mkv
+      SD/01.avi
+      SD/01.ca.srt
+    dragonball SD/Capítol 12 - El retorn.avi
+    Bola de Drac Kai/Temporada 2/
+      Cap. 05.mkv
+  pelis/la peli 2004 dvdrip.avi</code></pre>
+    </figure>
+    <figure>
+      <figcaption>Después: la librería que ve Jellyfin (en el SSD)</figcaption>
+      <pre><code>/mnt/cache/nas-sort/
+  Series/
+    Dragon Ball Z (1989) [tmdbid-N] - HD/
+      tvshow.nfo
+      Season 01/Dragon Ball Z S01E01.mkv  → original
+    Dragon Ball Z (1989) [tmdbid-N] - SD/
+      Season 01/Dragon Ball Z S01E01.avi  → original
+      Season 01/Dragon Ball Z S01E01.ca.srt  (copia)
+    Dragon Ball Z Kai (2009) [tmdbid-N]/
+      Season 02/Dragon Ball Z Kai S02E05.mkv  → original
+  Movies/
+    La peli (2004) [tmdbid-N]/La peli (2004).avi  → original</code></pre>
+    </figure>
+  </div>
+
+  <h2 class="reveal">Cómo funciona</h2>
+  <div class="steps">
+    <div class="step reveal">
+      <div class="step-num">1</div>
+      <div><h3>Escanea sin despertar nada más de lo necesario</h3>
+        <p>Recorre la carpeta de originales leyendo solo nombres, tamaños y fechas; nunca abre un vídeo. Si no
+        quieres ni eso, sube un inventario en texto generado con <code>find</code> en el NAS.</p></div>
+    </div>
+    <div class="step reveal">
+      <div class="step-num">2</div>
+      <div><h3>Agrupa series, variantes y episodios</h3>
+        <p>Entiende carpetas como <code>HD/</code> y <code>SD/</code>, temporadas, numeración absoluta de anime,
+        <code>Capítol 12</code>, <code>2x05</code> o <code>S01E01-E02</code>, en catalán, castellano o inglés.</p></div>
+    </div>
+    <div class="step reveal">
+      <div class="step-num">3</div>
+      <div><h3>Identifica cada obra</h3>
+        <p>Busca en TMDB y TheTVDB en tus idiomas, usa lo que ya sabe tu Jellyfin como pista y asigna cada fichero
+        a su episodio. Lo que está claro se identifica solo; lo dudoso queda en <em>Propuestas</em> para que decidas tú.</p></div>
+    </div>
+    <div class="step reveal">
+      <div class="step-num">4</div>
+      <div><h3>Te enseña el plan antes de hacer nada</h3>
+        <p>Cada carpeta, enlace, subtítulo y NFO que se crearía, con los conflictos marcados. Se puede exportar a CSV,
+        JSON o un script <code>sh</code> equivalente para revisarlo fuera.</p></div>
+    </div>
+    <div class="step reveal">
+      <div class="step-num">5</div>
+      <div><h3>Aplica, y lo deshaces cuando quieras</h3>
+        <p>Comprobaciones previas, confirmación con el número de operaciones y un journal de todo lo hecho. Deshacer
+        quita solo lo que sigue siendo de nas-sort; la salud de enlaces detecta y repara los que se rompan.</p></div>
+    </div>
+  </div>
+
+  <h2 class="reveal">Por qué está hecho así</h2>
+  <div class="grid">
+    <div class="card reveal"><span class="tag">Seguridad</span><h3>Los originales no se tocan</h3>
+      <p>Se montan en solo lectura. Un único módulo del código puede escribir en disco, y solo en la carpeta de la
+      librería ordenada. Si un original está montado con escritura, aplicar se niega.</p></div>
+    <div class="card reveal"><span class="tag">Reversible</span><h3>Todo queda registrado</h3>
+      <p>Cada operación se apunta antes y después de hacerla, en una base de datos y en un fichero de texto con
+      <code>fsync</code>. Tras un corte de luz, al arrancar se termina lo pendiente sin repetir nada.</p></div>
+    <div class="card reveal"><span class="tag">Unraid</span><h3>Los discos siguen durmiendo</h3>
+      <p>Las carpetas, los NFO, las carátulas y los subtítulos viven en el SSD. Navegar en Jellyfin no despierta
+      el array: solo se enciende el disco del vídeo que reproduces.</p></div>
+    <div class="card reveal"><span class="tag">Rápido</span><h3>Una base de datos que no se bloquea</h3>
+      <p>SQLite en WAL con un solo escritor por base de datos y lecturas paginadas. Probado con escaneos de
+      200&nbsp;000 ficheros mientras la interfaz sigue respondiendo.</p></div>
+    <div class="card reveal"><span class="tag">Versiones</span><h3>HD y SD juntas o separadas</h3>
+      <p>Una carpeta por variante, o todas como versiones del mismo episodio en Jellyfin, con la calidad real que
+      mide <code>ffprobe</code>: resolución, códec y tasa de bits.</p></div>
+    <div class="card reveal"><span class="tag">IA</span><h3>Un agente puede hacerlo por ti</h3>
+      <p>Servidor MCP con permisos por niveles: leer y proponer siempre; lanzar análisis, aplicar o reorganizar
+      solo si lo activas. Todo lo que hace queda con autor <code>ai</code> y se puede deshacer.</p></div>
+  </div>
+
+  <div class="callout reveal">
+    <strong>¿Y si después quieres ordenar también los ficheros reales?</strong> El modo
+    <a href="wiki/guia/reorganizar/">reorganizar originales</a> mueve cada original a la ruta de su enlace,
+    con <code>rename</code> dentro del mismo share: sin copiar datos, sin sobrescribir y deshaciéndose entero.
+  </div>
+
+  <div class="callout reveal">
+    ¿Listo para probarlo? Sigue la <a href="install.html">instalación en Unraid</a> y después la
+    <a href="wiki/guia/primeros-pasos/">guía de primeros pasos</a>. Los detalles técnicos están en la
+    <a href="wiki/">documentación</a>.
+  </div>
+</main>
+
+<footer class="site-footer">
+  nas-sort · <a href="https://github.com/GerardUmbert/nas-sort">código en GitHub</a> ·
+  <a href="wiki/">documentación técnica</a>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

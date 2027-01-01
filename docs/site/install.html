@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalación — nas-sort</title>
+<meta name="description" content="Instalar nas-sort en Unraid o con Docker, configurar Jellyfin y empezar en modo solo lectura.">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+
+<header class="site-header">
+  <a class="brand" href="index.html"><img src="assets/icon.svg" alt="">nas-sort</a>
+  <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Abrir el menú">
+    <span></span><span></span><span></span>
+  </button>
+  <nav class="site-nav" id="site-nav" aria-label="Secciones">
+    <a href="index.html">Inicio</a>
+    <a href="features.html">Funciones</a>
+    <a href="install.html" class="active">Instalación</a>
+    <a href="wiki/">Documentación</a>
+    <a href="wiki/referencia/changelog/">Cambios</a>
+  </nav>
+  <div class="site-actions">
+    <a class="btn" href="https://github.com/GerardUmbert/nas-sort">GitHub</a>
+  </div>
+</header>
+
+<main>
+  <h1 class="reveal">Instalación</h1>
+  <p class="lede reveal">Un contenedor con tres carpetas: la configuración, los originales (en solo lectura) y la
+  librería ordenada. Arranca en modo solo lectura: no escribe nada fuera de <code>/config</code> hasta que tú lo
+  cambies.</p>
+
+  <div class="toc reveal">
+    <a href="#unraid">Unraid</a>
+    <a href="#rutas">Rutas</a>
+    <a href="#variables">Variables</a>
+    <a href="#jellyfin">Jellyfin</a>
+    <a href="#docker">Docker y Compose</a>
+    <a href="#tailscale">Tailscale</a>
+    <a href="#actualizar">Actualizar</a>
+  </div>
+
+  <h2 id="unraid" class="reveal">Unraid</h2>
+  <div class="steps">
+    <div class="step reveal"><div class="step-num">1</div><div>
+      <h3>Crea el share de la librería ordenada</h3>
+      <p>Por ejemplo <code>nas-sort</code>, con <em>Primary storage</em> en el pool (<code>cache</code>) y
+      <em>Secondary storage</em> en <em>None</em>. Así el <em>mover</em> nunca lo pasa al array y navegar no
+      despierta discos.</p></div></div>
+    <div class="step reveal"><div class="step-num">2</div><div>
+      <h3>Copia la plantilla con su nombre exacto</h3>
+      <p><code>unraid/my-nas-sort.xml</code> → <code>/boot/config/plugins/dockerMan/templates-user/my-nas-sort.xml</code>.
+      Deja <strong>una sola plantilla</strong> con <code>&lt;Name&gt;nas-sort&lt;/Name&gt;</code> en esa carpeta:
+      si hay otra copia con otro nombre, Unraid puede usarla al actualizar y recrear el contenedor sin tus rutas.</p></div></div>
+    <div class="step reveal"><div class="step-num">3</div><div>
+      <h3>Añade el contenedor</h3>
+      <p><em>Docker → Add Container</em>, elige la plantilla <code>nas-sort</code> y revisa las rutas de la tabla
+      de abajo. Deja <code>NASSORT_MODE=readonly</code> para empezar.</p></div></div>
+    <div class="step reveal"><div class="step-num">4</div><div>
+      <h3>Abre la interfaz</h3>
+      <p><code>http://&lt;ip-del-nas&gt;:8737/</code>. Sigue la <a href="wiki/guia/primeros-pasos/">guía de primeros
+      pasos</a>: escanear, revisar, generar un plan de una sola serie y probarlo.</p></div></div>
+  </div>
+
+  <div class="callout warn reveal">
+    <strong>La imagen es privada mientras lo sea el repositorio.</strong> Haz público el paquete en GitHub
+    (<em>Packages → nas-sort → Package settings</em>) o ejecuta <code>docker login ghcr.io</code> en Unraid con un token
+    con permiso <code>read:packages</code>.
+  </div>
+
+  <h2 id="rutas" class="reveal">Rutas</h2>
+  <div class="table-scroll reveal">
+    <table>
+      <thead><tr><th>En el contenedor</th><th>En el host (ejemplo)</th><th>Modo</th><th>Notas</th></tr></thead>
+      <tbody>
+        <tr><td><code>/config</code></td><td><code>/mnt/cache/appdata/nas-sort</code></td><td>rw</td>
+          <td>Bases de datos y journal. En el pool, <strong>nunca</strong> en <code>/mnt/user/appdata</code>: SQLite y FUSE no se llevan bien.</td></tr>
+        <tr><td><code>/mnt/user/media</code></td><td><code>/mnt/user/media</code></td><td><strong>ro</strong></td>
+          <td>Los originales, en la <strong>misma ruta</strong> que en el host para que los symlinks valgan igual en Jellyfin.
+          Solo <code>rw</code> para <a href="wiki/guia/reorganizar/">reorganizar originales</a>.</td></tr>
+        <tr><td><code>/dest</code></td><td><code>/mnt/cache/nas-sort</code></td><td>rw</td>
+          <td>La librería ordenada: carpetas, symlinks, subtítulos y NFO.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="variables" class="reveal">Variables</h2>
+  <div class="table-scroll reveal">
+    <table>
+      <thead><tr><th>Variable</th><th>Por defecto</th><th>Uso</th></tr></thead>
+      <tbody>
+        <tr><td><code>NASSORT_MODE</code></td><td><code>readonly</code></td>
+          <td><code>readonly</code>: no escribe fuera de <code>/config</code>. <code>write</code>: puede aplicar planes en
+          <code>/dest</code> (se niega si los originales se pueden escribir). <code>reorganize</code>: además mueve los
+          originales; exige montarlos en <code>rw</code>. Cualquier otro valor arranca en solo lectura.</td></tr>
+        <tr><td><code>PUID</code> / <code>PGID</code></td><td><code>99</code> / <code>100</code></td><td>Usuario y grupo de lo que se crea (<code>nobody:users</code> en Unraid).</td></tr>
+        <tr><td><code>UMASK</code></td><td><code>002</code></td><td>Permisos de lo que se crea en la librería ordenada.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="reveal">Las claves de TMDB, TheTVDB y Jellyfin, el token MCP y el resto de ajustes se ponen en la
+  interfaz (<em>Ajustes</em>) y se guardan en <code>/config</code>. Nunca salen en los logs ni en la API.
+  Referencia completa: <a href="wiki/guia/ajustes/">ajustes</a>.</p>
+
+  <h2 id="jellyfin" class="reveal">Jellyfin</h2>
+  <ul class="reveal">
+    <li>Monta también los originales en <code>/mnt/user/media</code> (puede ser <code>ro</code>): los symlinks apuntan a esa ruta.</li>
+    <li>Monta la librería ordenada (por ejemplo <code>/mnt/cache/nas-sort</code>) y añade como bibliotecas sus
+    carpetas <code>Series</code> (tipo series) y <code>Movies</code> (tipo películas).</li>
+    <li>Desactiva <em>fusionar series repartidas en varias carpetas</em>, para que cada variante se vea aparte.</li>
+    <li>Para el piloto, usa una biblioteca nueva y aparte, con una sola serie.</li>
+  </ul>
+
+  <h2 id="docker" class="reveal">Docker y Compose</h2>
+  <pre class="reveal"><code>docker run -d --name nas-sort \
+  -p 8737:8737 \
+  -v /mnt/cache/appdata/nas-sort:/config \
+  -v /mnt/user/media:/mnt/user/media:ro \
+  -v /mnt/cache/nas-sort:/dest \
+  -e NASSORT_MODE=readonly -e PUID=99 -e PGID=100 \
+  ghcr.io/gerardumbert/nas-sort:latest</code></pre>
+  <pre class="reveal"><code>services:
+  nas-sort:
+    image: ghcr.io/gerardumbert/nas-sort:latest
+    restart: unless-stopped
+    ports: ["8737:8737"]
+    environment:
+      NASSORT_MODE: readonly
+      PUID: "99"
+      PGID: "100"
+    volumes:
+      - /mnt/cache/appdata/nas-sort:/config
+      - /mnt/user/media:/mnt/user/media:ro
+      - /mnt/cache/nas-sort:/dest</code></pre>
+
+  <h2 id="tailscale" class="reveal">Tailscale e icono</h2>
+  <p class="reveal">Activa la integración de Tailscale de Unraid en el contenedor; no hay nada que configurar en
+  nas-sort, porque la interfaz usa rutas relativas. Deja el puerto igual a los dos lados (<code>8737:8737</code>):
+  Serve apunta al puerto del host, y el icono de la plantilla lo sirve el propio contenedor en
+  <code>http://127.0.0.1:8737/icon.png</code>.</p>
+
+  <h2 id="actualizar" class="reveal">Actualizar</h2>
+  <ul class="reveal">
+    <li><code>:latest</code> es la última versión estable; <code>:X.Y.Z</code>, una versión fija; <code>:dev</code>, la de pruebas.</li>
+    <li>En Unraid, <em>Check for updates → Apply update</em>. Las migraciones de la base de datos se aplican solas al arrancar.</li>
+    <li>Qué cambia en cada versión: <a href="wiki/referencia/changelog/">cambios</a>.</li>
+  </ul>
+</main>
+
+<footer class="site-footer">
+  nas-sort · <a href="https://github.com/GerardUmbert/nas-sort">código en GitHub</a> ·
+  <a href="wiki/">documentación técnica</a>
+</footer>
+
+<script src="assets/site.js"></script>
+</body>
+</html>

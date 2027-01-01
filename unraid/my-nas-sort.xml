@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/GerardUmbert/nas-sort/issues</Support>
   <Project>https://github.com/GerardUmbert/nas-sort</Project>
-  <Overview>Ordena librerías de series y anime para Jellyfin sin tocar los originales: crea una librería paralela en el pool con carpetas reales, vídeos como symlinks a los originales y subtítulos/NFO como ficheros pequeños. Los originales se montan siempre en solo lectura.</Overview>
+  <Overview>Ordena librerías de series y anime para Jellyfin sin tocar los originales: crea una librería paralela en el pool con carpetas reales, vídeos como symlinks a los originales y subtítulos/NFO como ficheros pequeños. Los originales se montan en solo lectura. Documentación: https://gerardumbert.github.io/nas-sort/</Overview>
   <Category>MediaApp:Video Tools:</Category>
   <WebUI>http://[IP]:[PORT:8737]/</WebUI>
   <TemplateURL/>
@@ -23,7 +23,7 @@
   <Requires>/config y la carpeta de destino deben estar en el pool (p. ej. /mnt/cache), no en /mnt/user. Jellyfin debe montar los originales en la misma ruta (/mnt/user/media).</Requires>
   <Config Name="WebUI" Target="8737" Default="8737" Mode="tcp" Description="Puerto de la interfaz web. Deja el mismo número a los dos lados (8737:8737): la integración de Tailscale de Unraid (Serve) apunta al puerto del host y el icono del contenedor se pide a 127.0.0.1:8737; con otro puerto en el host, la URL de Tailscale y el icono fallan aunque en la red local funcione." Type="Port" Display="always" Required="true" Mask="false">8737</Config>
   <Config Name="Config" Target="/config" Default="/mnt/cache/appdata/nas-sort" Mode="rw" Description="Bases de datos y journal. Debe estar en el pool (/mnt/cache/...), nunca en /mnt/user." Type="Path" Display="always" Required="true" Mask="false">/mnt/cache/appdata/nas-sort</Config>
-  <Config Name="Originales (solo lectura)" Target="/mnt/user/media" Default="/mnt/user/media" Mode="ro" Description="Carpeta de los originales. SIEMPRE en solo lectura (ro) y con la misma ruta dentro y fuera, para que los symlinks resuelvan igual en Jellyfin." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/media</Config>
+  <Config Name="Originales (solo lectura)" Target="/mnt/user/media" Default="/mnt/user/media" Mode="ro" Description="Carpeta de los originales. En solo lectura (ro) y con la misma ruta dentro y fuera, para que los symlinks resuelvan igual en Jellyfin. Solo en rw, y a propósito, para reorganizar los originales (NASSORT_MODE=reorganize)." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/media</Config>
   <Config Name="Librería ordenada" Target="/dest" Default="/mnt/cache/nas-sort" Mode="rw" Description="Donde se crea la librería paralela (symlinks, subtítulos, NFO). Share solo en el pool, sin mover al array." Type="Path" Display="always" Required="true" Mask="false">/mnt/cache/nas-sort</Config>
   <Config Name="NASSORT_MODE" Target="NASSORT_MODE" Default="readonly" Mode="" Description="readonly (por defecto), write o reorganize. En readonly no se escribe nada fuera de /config. reorganize solo para mover los originales: exige montar los originales en rw; vuelve a readonly y ro al terminar." Type="Variable" Display="always" Required="true" Mask="false">readonly</Config>
   <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Usuario (99 = nobody)" Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>

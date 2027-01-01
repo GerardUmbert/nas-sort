@@ -1,0 +1,108 @@
+# Documentación de nas-sort (MkDocs Material). Se publica en GitHub Pages bajo /wiki/.
+# Construir y ver en local: docs/README.md
+site_name: nas-sort · documentación
+site_description: Guía de uso y documentación técnica de nas-sort
+site_url: https://gerardumbert.github.io/nas-sort/wiki/
+repo_url: https://github.com/GerardUmbert/nas-sort
+repo_name: nas-sort
+edit_uri: edit/main/docs/wiki/content/
+docs_dir: content
+site_dir: ../../_site/wiki
+
+theme:
+  name: material
+  language: es
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: amber
+      toggle:
+        icon: material/weather-night
+        name: Cambiar a modo oscuro
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: amber
+      toggle:
+        icon: material/weather-sunny
+        name: Cambiar a modo claro
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.action.edit
+  icon:
+    repo: fontawesome/brands/github
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.snippets:
+      base_path:
+        - !relative $config_dir/../..
+      check_paths: true
+  - tables
+  - toc:
+      permalink: true
+      title: En esta página
+  - attr_list
+  - md_in_html
+
+nav:
+  - Inicio: index.md
+  - Guía de uso:
+      - guia/index.md
+      - Primeros pasos: guia/primeros-pasos.md
+      - Fuentes y escaneo: guia/fuentes.md
+      - Series e identificación: guia/identificacion.md
+      - Plan: guia/plan.md
+      - Aplicar, deshacer y reparar: guia/aplicar.md
+      - Calidad y versiones: guia/calidad.md
+      - Reorganizar originales: guia/reorganizar.md
+      - Agentes de IA (MCP): guia/mcp.md
+      - Ajustes: guia/ajustes.md
+      - Problemas frecuentes: guia/problemas.md
+  - Técnica:
+      - tecnica/index.md
+      - Arquitectura: tecnica/arquitectura.md
+      - Seguridad y FS Guard: tecnica/seguridad.md
+      - Base de datos: tecnica/base-de-datos.md
+      - Journal y recuperación: tecnica/journal.md
+      - Análisis e identificación: tecnica/analisis.md
+      - Planificador: tecnica/planificador.md
+      - Reorganización: tecnica/reorganizacion.md
+      - API REST: tecnica/api.md
+      - Servidor MCP: tecnica/mcp.md
+      - Desarrollo: tecnica/desarrollo.md
+  - Referencia:
+      - Cambios: referencia/changelog.md
+      - Decisiones: referencia/decisiones.md
+      - Glosario: referencia/glosario.md
+
+plugins:
+  - search:
+      lang: es
+
+extra:
+  homepage: ../
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/GerardUmbert/nas-sort
