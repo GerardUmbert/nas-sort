@@ -189,6 +189,22 @@ textarea {
   color: inherit;
 }
 
+/* La lista desplegable no hereda el fondo transparente: sin esto, en el tema oscuro queda
+   texto claro sobre blanco. */
+select option,
+select optgroup {
+  background: #ffffff;
+  color: #111827;
+}
+
+@media (prefers-color-scheme: dark) {
+  select option,
+  select optgroup {
+    background: #1f2937;
+    color: #f3f4f6;
+  }
+}
+
 button {
   cursor: pointer;
   background: var(--soft);
@@ -231,6 +247,19 @@ button:disabled {
 .form label {
   display: grid;
   gap: 0.2rem;
+}
+
+/* Las casillas van delante de su texto, en la misma línea. */
+.form label:has(> input[type="checkbox"]) {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.form label > input[type="checkbox"] {
+  order: -1;
+  padding: 0;
+  margin: 0;
 }
 
 .grid2 {
@@ -285,6 +314,7 @@ button.link {
 button.pill {
   border: 1px solid #cbd5e1;
   background: #f8fafc;
+  color: #1e293b; /* el fondo es claro en los dos temas: el texto no puede heredar el blanco */
   margin-right: 0.4rem;
   cursor: pointer;
 }
