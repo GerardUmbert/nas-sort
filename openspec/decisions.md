@@ -47,3 +47,8 @@ Estados: `propuesta` · `aceptada` · `reemplazada por D-XXX` · `retirada`
 | D-026 | 2027-01-01 | Parser de nombres propio con reglas priorizadas y versionadas (`PARSER_VERSION`) en lugar de guessit | aceptada | add-media-parsing |
 | D-027 | 2027-01-01 | Agrupación determinista por clave natural; las correcciones del usuario quedan fijadas (`pinned`/`edited`) y sobreviven a reanálisis | aceptada | add-media-parsing |
 | D-028 | 2027-01-01 | Los vídeos sin episodio son películas y forman grupos propios por título y año | aceptada | add-media-parsing |
+| D-029 | 2027-01-01 | Cliente HTTP síncrono en el hilo del trabajo, caché en `cache.db` sin claves, límite de ritmo por proveedor y reintentos en 429/5xx | aceptada | add-metadata-identification |
+| D-030 | 2027-01-01 | Jellyfin es una pista con ventaja fija, no la verdad; se acepta el JSON de `/Items` descargado por cualquier usuario | aceptada | add-metadata-identification |
+| D-031 | 2027-01-01 | Las variantes hermanas comparten identificación; el catálogo de episodios vive en `library.db` | aceptada | add-metadata-identification |
+| D-032 | 2027-01-01 | Orden de episodios por serie (emisión, DVD, absoluto, grupo de TMDB); mapeo por número, absoluto y título; el manual nunca se pisa | aceptada | add-metadata-identification |
+| D-033 | 2027-01-01 | Por debajo del umbral o sin margen, propuesta para revisar en vez de identificación | aceptada | add-metadata-identification |

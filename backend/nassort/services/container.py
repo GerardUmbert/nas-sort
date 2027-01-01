@@ -12,7 +12,9 @@ from nassort.services import Author
 from nassort.services.errors import ServiceError
 from nassort.services.explorer import ExplorerService
 from nassort.services.groups import GroupsService
+from nassort.services.identify import IdentifyService, TransportFactory
 from nassort.services.inventory import InventoryService
+from nassort.services.proposals import ProposalsService
 from nassort.services.roots import RootsService
 from nassort.services.scan import ScanService
 from nassort.services.settings import SettingsService
@@ -31,10 +33,19 @@ class Services:
     inventory: InventoryService
     explorer: ExplorerService
     groups: GroupsService
+    identify: IdentifyService
+    proposals: ProposalsService
     startup_warnings: list[str] = field(default_factory=list)
 
 
-def build_services(config: Settings, db: Database, jobs: JobManager) -> Services:
+def build_services(
+    config: Settings,
+    db: Database,
+    jobs: JobManager,
+    *,
+    transport_factory: TransportFactory | None = None,
+    sleep=None,
+) -> Services:
     roots = RootsService(db)
     settings = SettingsService(db)
     warnings: list[str] = []
@@ -43,18 +54,33 @@ def build_services(config: Settings, db: Database, jobs: JobManager) -> Services
     inventory = InventoryService(db, roots)
     explorer = ExplorerService(db)
     groups = GroupsService(db)
+    identify = IdentifyService(db, settings, jobs, transport_factory=transport_factory, sleep=sleep)
+    proposals = ProposalsService(db, identify)
     jobs.register("scan", Category.READ, scans.run_job)
     jobs.register("inventory", Category.READ, inventory.run_job)
     jobs.register("analyze", Category.READ, groups.run_job)
+    jobs.register("identify", Category.READ, identify.run_identify)
+    jobs.register("catalog", Category.READ, identify.run_catalog)
+    jobs.register("jellyfin_import", Category.READ, identify.run_jellyfin_import)
+    jobs.register("jellyfin_sync", Category.READ, identify.run_jellyfin_sync)
 
     def analyze_later(root_id: int) -> None:
         jobs.submit("analyze", {"root_id": root_id}, author=Author.AUTO.value)
 
+    def identify_later(root_id: int) -> None:
+        # Sin claves no se intenta: el usuario lo lanzará al configurarlas.
+        if identify.has_provider():
+            jobs.submit(
+                "identify", {"root_id": root_id, "author": "auto"}, author=Author.AUTO.value
+            )
+
     scans.after_ingest = analyze_later
     inventory.after_ingest = analyze_later
+    groups.after_analyze = identify_later
     svc = Services(
-        config, db, jobs, roots, settings, status, scans, inventory, explorer, groups, warnings
-    )
+        config, db, jobs, roots, settings, status, scans, inventory, explorer, groups, identify,
+        proposals, warnings,
+    )  # fmt: skip
     ensure_default_roots(svc)
     # Si cambió la versión del parser (o hay ficheros sin analizar), se reanaliza.
     for root_id in groups.roots_needing_analysis():

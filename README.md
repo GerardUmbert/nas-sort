@@ -52,6 +52,22 @@ analiza su vídeo.
    - Añade como biblioteca la carpeta de destino.
    - Deja desactivada la opción de fusionar series repartidas en varias carpetas.
 
+### Identificación (TMDB, TheTVDB y Jellyfin)
+
+- En *Ajustes* pon una clave de **TMDB** (clave v3 o token de lectura, gratis con una cuenta de
+  TMDB) y/o de **TheTVDB**. Sin ninguna, nas-sort agrupa pero no identifica.
+- Tras cada escaneo se identifica solo lo que está claro. Lo dudoso queda en *Propuestas* hasta que
+  lo decides; nada dudoso entra en un plan.
+- Las variantes (HD, SD…) de una misma serie comparten identificación, y la matriz muestra qué
+  episodios tiene cada una.
+- **Jellyfin es opcional y solo se lee.** No hace falta ser administrador:
+  - Con la web de Jellyfin abierta y tu sesión iniciada, pega en la consola del navegador (F12) el
+    fragmento que aparece en *Fuentes → Pistas de Jellyfin*. Descarga `jellyfin-items.json`.
+  - Súbelo en esa misma sección.
+  - También puedes poner en *Ajustes* la URL y un token (de API o de sesión) para consultarlo
+    directamente.
+- Lo que dice Jellyfin es una pista, no la verdad: si se equivoca, nas-sort no le hace caso.
+
 ### Modo de escritura
 
 - **Solo lectura (por defecto):** el contenedor arranca en `NASSORT_MODE=readonly`. No escribe nada

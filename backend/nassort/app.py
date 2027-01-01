@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from nassort import __version__
 from nassort.api.groups import router as groups_router
 from nassort.api.library import router as library_router
+from nassort.api.metadata import router as metadata_router
 from nassort.api.routes import router
 from nassort.config import Settings, check_single_worker
 from nassort.db import Database
@@ -30,7 +31,8 @@ PLACEHOLDER = """<!doctype html><html lang="es"><meta charset="utf-8"><title>nas
 </body></html>"""
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, transport_factory=None) -> FastAPI:
+    """`transport_factory` solo para tests: respuestas HTTP grabadas, nunca red."""
     settings = settings or Settings.from_env()
 
     @asynccontextmanager
@@ -43,7 +45,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         bus.bind(asyncio.get_running_loop())
         jobs = JobManager(db, bus)
         interrupted = await asyncio.to_thread(jobs.recover_interrupted)
-        services = await asyncio.to_thread(build_services, settings, db, jobs)
+        services = await asyncio.to_thread(
+            lambda: build_services(settings, db, jobs, transport_factory=transport_factory)
+        )
         if interrupted:
             services.startup_warnings.append(
                 f"{interrupted} trabajo(s) quedaron interrumpidos por un reinicio"
@@ -57,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             await asyncio.to_thread(jobs.shutdown)
+            services.identify.close()
             await asyncio.to_thread(db.close)
 
     app = FastAPI(title="nas-sort", version=__version__, lifespan=lifespan)
@@ -68,6 +73,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(library_router)
     app.include_router(groups_router)
+    app.include_router(metadata_router)
     app.state.settings = settings
 
     frontend = settings.frontend_dir

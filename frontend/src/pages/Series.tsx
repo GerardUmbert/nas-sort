@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, formatBytes, formatCount, qs } from "../api";
 import { useApi } from "../hooks";
+import { IdentificationPanel, MatrixView } from "./Identification";
 
 export type GroupStats = {
   videos: number;
@@ -12,6 +13,7 @@ export type GroupStats = {
 };
 
 export type Identification = {
+  decided_at?: string;
   provider: string;
   provider_id: string;
   ordering: string | null;
@@ -19,6 +21,8 @@ export type Identification = {
   confidence: number | null;
   source: string;
   author: string;
+  title?: string | null;
+  year?: number | null;
 };
 
 export type Group = {
@@ -157,7 +161,8 @@ function GroupList() {
               </td>
               <td>
                 {g.identification
-                  ? `${g.identification.provider.toUpperCase()} ${g.identification.provider_id}`
+                  ? (g.identification.title ??
+                    `${g.identification.provider.toUpperCase()} ${g.identification.provider_id}`)
                   : "—"}
               </td>
               <td>{STATUS_LABEL[g.status]}</td>
@@ -252,6 +257,22 @@ function GroupDetailView({ id }: { id: number }) {
         </select>
         {msg && <span>{msg}</span>}
       </form>
+
+      <IdentificationPanel
+        key={`${g.id}-${g.identification?.provider_id ?? ""}-${g.identification?.ordering ?? ""}`}
+        groupId={g.id}
+        label={g.label}
+        mediaType={g.media_type}
+        ident={g.identification}
+        onChange={group.reload}
+      />
+      {g.identification && g.media_type === "series" && (
+        <MatrixView
+          key={`m-${g.identification.provider_id}-${g.identification.ordering}-${g.identification.decided_at}`}
+          groupId={g.id}
+          files={g.files}
+        />
+      )}
 
       {g.siblings.length > 0 && (
         <div className="box">

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, formatBytes, formatCount, qs, type Root } from "../api";
 import { useApi, waitForJob } from "../hooks";
+import { JellyfinBox } from "./Jellyfin";
 
 type DirRow = {
   relpath: string;
@@ -63,6 +64,7 @@ export function SourcesPage({ args, onChange }: { args: string[]; onChange: () =
         }}
       />
       <InventoryUpload onDone={roots.reload} />
+      <JellyfinBox />
       {selected !== null && <Explorer rootId={selected} path={path} />}
     </section>
   );

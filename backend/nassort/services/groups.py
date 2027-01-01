@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 from nassort.db import Database
@@ -39,6 +40,7 @@ def _chunks(rows: list, n: int = BATCH):
 class GroupsService:
     def __init__(self, db: Database) -> None:
         self.db = db
+        self.after_analyze: Callable[[int], None] | None = None
 
     # ------------------------------------------------------------------ análisis
 
@@ -188,8 +190,11 @@ class GroupsService:
         }
 
     def run_job(self, ctx: JobContext) -> None:
-        stats = self.analyze_root(int(ctx.params["root_id"]), ctx)
+        root_id = int(ctx.params["root_id"])
+        stats = self.analyze_root(root_id, ctx)
         ctx.progress(1.0, f"{stats['groups']} grupos ({stats['new_groups']} nuevos)")
+        if self.after_analyze is not None:
+            self.after_analyze(root_id)
 
     def roots_needing_analysis(self) -> list[int]:
         return self.db.library.readers.read(

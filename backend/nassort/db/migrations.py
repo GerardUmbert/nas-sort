@@ -212,6 +212,59 @@ LIBRARY: list[Step] = [
         "ALTER TABLE group_files ADD COLUMN role TEXT NOT NULL DEFAULT 'video'",
         "CREATE UNIQUE INDEX group_files_file ON group_files(file_id)",
     ],
+    # 4: identificación y mapeo (add-metadata-identification, D-029..D-033)
+    [
+        """CREATE TABLE catalog_series (
+            provider TEXT NOT NULL,
+            provider_id TEXT NOT NULL,
+            ordering TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            title TEXT NOT NULL,
+            original_title TEXT,
+            year INTEGER,
+            titles_json TEXT,
+            fetched_at TEXT NOT NULL,
+            PRIMARY KEY (provider, provider_id, ordering)
+        )""",
+        """CREATE TABLE catalog_episodes (
+            provider TEXT NOT NULL,
+            provider_id TEXT NOT NULL,
+            ordering TEXT NOT NULL,
+            season INTEGER NOT NULL,
+            episode INTEGER NOT NULL,
+            absolute INTEGER,
+            titles_json TEXT,
+            air_date TEXT,
+            PRIMARY KEY (provider, provider_id, ordering, season, episode)
+        )""",
+        """CREATE INDEX catalog_abs
+           ON catalog_episodes(provider, provider_id, ordering, absolute)""",
+        """CREATE TABLE jellyfin_items (
+            item_id TEXT PRIMARY KEY,
+            type TEXT NOT NULL,
+            name TEXT,
+            original_title TEXT,
+            series_id TEXT,
+            series_name TEXT,
+            path TEXT,
+            year INTEGER,
+            season INTEGER,
+            episode INTEGER,
+            episode_end INTEGER,
+            tmdb TEXT,
+            tvdb TEXT,
+            origin TEXT NOT NULL CHECK (origin IN ('import', 'api')),
+            imported_at TEXT NOT NULL
+        )""",
+        "CREATE INDEX jellyfin_type ON jellyfin_items(type, name)",
+        "CREATE INDEX jellyfin_series ON jellyfin_items(series_id)",
+        "ALTER TABLE identifications ADD COLUMN title TEXT",
+        "ALTER TABLE identifications ADD COLUMN year INTEGER",
+        "ALTER TABLE identifications ADD COLUMN media_type TEXT NOT NULL DEFAULT 'series'",
+        "CREATE INDEX identifications_series ON identifications(provider, provider_id, ordering)",
+        "CREATE INDEX mappings_group ON mappings(group_id, season, episode)",
+        "CREATE INDEX proposals_target ON proposals(kind, target, status)",
+    ],
 ]
 
 JOURNAL: list[Step] = [

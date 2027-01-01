@@ -25,6 +25,7 @@ SETTINGS: dict[str, Setting] = {
     "identify_threshold": Setting(80, int, minimum=50, maximum=100),
     "tmdb_api_key": Setting("", str, secret=True),
     "tvdb_api_key": Setting("", str, secret=True),
+    "tvdb_pin": Setting("", str, secret=True),
     "jellyfin_url": Setting("", str),
     "jellyfin_api_key": Setting("", str, secret=True),
     "mcp_token": Setting("", str, secret=True),

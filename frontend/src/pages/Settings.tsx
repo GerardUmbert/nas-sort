@@ -12,8 +12,9 @@ const LABELS: Record<string, string> = {
   identify_threshold: "Confianza mínima para identificar solo (%)",
   tmdb_api_key: "Clave de TMDB",
   tvdb_api_key: "Clave de TheTVDB",
+  tvdb_pin: "PIN de suscriptor de TheTVDB (opcional)",
   jellyfin_url: "URL de Jellyfin (solo lectura)",
-  jellyfin_api_key: "Clave de Jellyfin",
+  jellyfin_api_key: "Token de Jellyfin (clave de API o token de sesión de un usuario)",
   mcp_token: "Token del servidor MCP",
   apply_pause_ms: "Pausa entre operaciones al aplicar (ms)",
 };
