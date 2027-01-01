@@ -1,0 +1,75 @@
+import { useState } from "react";
+import { api } from "../api";
+import { useApi } from "../hooks";
+
+type Secret = { set: boolean };
+type Settings = Record<string, string | number | Secret>;
+
+const LABELS: Record<string, string> = {
+  scan_pause_ms: "Pausa entre carpetas al escanear (ms)",
+  metadata_languages: "Idiomas de búsqueda de metadatos",
+  metadata_rate_per_s: "Peticiones por segundo a cada proveedor",
+  identify_threshold: "Confianza mínima para identificar solo (%)",
+  tmdb_api_key: "Clave de TMDB",
+  tvdb_api_key: "Clave de TheTVDB",
+  jellyfin_url: "URL de Jellyfin (solo lectura)",
+  jellyfin_api_key: "Clave de Jellyfin",
+  mcp_token: "Token del servidor MCP",
+  apply_pause_ms: "Pausa entre operaciones al aplicar (ms)",
+};
+
+function isSecret(v: unknown): v is Secret {
+  return typeof v === "object" && v !== null && "set" in v;
+}
+
+export function SettingsPage() {
+  const settings = useApi<Settings>("/api/settings");
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const body: Record<string, string> = {};
+    for (const [k, v] of Object.entries(draft)) if (v !== "") body[k] = v;
+    try {
+      const next = await api.put<Settings>("/api/settings", body);
+      settings.setData(next);
+      setDraft({});
+      setMsg("Guardado");
+    } catch (err) {
+      setMsg((err as Error).message);
+    }
+  };
+
+  return (
+    <section>
+      <h1>Ajustes</h1>
+      <p className="muted">Las claves se guardan en /config y nunca se muestran ni se exportan.</p>
+      {settings.data && (
+        <form onSubmit={save} className="form">
+          {Object.entries(settings.data).map(([key, value]) => (
+            <label key={key}>
+              <span>{LABELS[key] ?? key}</span>
+              {isSecret(value) ? (
+                <input
+                  type="password"
+                  autoComplete="off"
+                  placeholder={value.set ? "•••••• (guardada)" : "sin configurar"}
+                  value={draft[key] ?? ""}
+                  onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                />
+              ) : (
+                <input
+                  value={draft[key] ?? String(value)}
+                  onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+                />
+              )}
+            </label>
+          ))}
+          <button type="submit">Guardar</button>
+          {msg && <span> {msg}</span>}
+        </form>
+      )}
+    </section>
+  );
+}

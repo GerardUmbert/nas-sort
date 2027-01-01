@@ -1,92 +1,103 @@
 import { useEffect, useState } from "react";
+import type { Status } from "./api";
+import { useActiveJobs, useApi } from "./hooks";
+import { SourcesPage } from "./pages/Sources";
+import { SettingsPage } from "./pages/Settings";
 
-type Root = {
-  path: string;
-  kind: "source" | "dest";
-  exists: boolean;
-  writable: boolean;
-  dev: number | null;
-};
+type Route = { id: string; label: string; ready: boolean };
 
-type Status = {
-  version: string;
-  mode: "readonly" | "write";
-  can_apply: boolean;
-  roots: Root[];
-  warnings: string[];
-};
+export const ROUTES: Route[] = [
+  { id: "fuentes", label: "Fuentes", ready: true },
+  { id: "series", label: "Series", ready: false },
+  { id: "propuestas", label: "Propuestas", ready: false },
+  { id: "plan", label: "Plan", ready: false },
+  { id: "ejecuciones", label: "Ejecuciones", ready: false },
+  { id: "enlaces", label: "Salud de enlaces", ready: false },
+  { id: "ajustes", label: "Ajustes", ready: true },
+];
+
+export function useHashRoute(): [string, string[]] {
+  const read = () => {
+    const parts = window.location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+    return parts.length ? parts : ["fuentes"];
+  };
+  const [parts, setParts] = useState(read);
+  useEffect(() => {
+    const on = () => setParts(read());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return [parts[0], parts.slice(1).map(decodeURIComponent)];
+}
 
 export function App() {
-  const [status, setStatus] = useState<Status | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    fetch("/api/status")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(setStatus)
-      .catch((e: Error) => setError(e.message));
-  }, []);
+  const [route, args] = useHashRoute();
+  const status = useApi<Status>("/api/status");
+  const jobs = useActiveJobs();
+  const active = Object.values(jobs);
 
   return (
-    <main>
-      <header>
-        <h1>nas-sort</h1>
-        {status && (
-          <span className={`mode mode-${status.mode}`}>
-            {status.mode === "readonly" ? "Solo lectura" : "Escritura"}
-          </span>
-        )}
-      </header>
-
-      {error && <p className="error">No se pudo leer el estado: {error}</p>}
-      {!status && !error && <p>Cargando…</p>}
-
-      {status && (
-        <>
-          {status.warnings.length > 0 && (
-            <section className="warnings" aria-label="Avisos">
-              {status.warnings.map((w) => (
-                <p key={w}>{w}</p>
-              ))}
-            </section>
+    <div className="layout">
+      <nav className="sidebar" aria-label="Secciones">
+        <div className="brand">nas-sort</div>
+        <ul>
+          {ROUTES.map((r) => (
+            <li key={r.id}>
+              <a href={`#/${r.id}`} aria-current={route === r.id ? "page" : undefined}>
+                {r.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        {status.data && <div className="version">v{status.data.version}</div>}
+      </nav>
+      <div className="content">
+        <header className="topbar">
+          {status.data && (
+            <span className={`pill mode-${status.data.mode}`}>
+              {status.data.mode === "readonly" ? "Solo lectura" : "Escritura"}
+            </span>
           )}
-
-          <section>
-            <h2>Raíces</h2>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Tipo</th>
-                  <th scope="col">Ruta</th>
-                  <th scope="col">Acceso</th>
-                </tr>
-              </thead>
-              <tbody>
-                {status.roots.map((r) => (
-                  <tr key={r.kind + r.path}>
-                    <td>{r.kind === "source" ? "Originales" : "Librería ordenada"}</td>
-                    <td>
-                      <code>{r.path}</code>
-                    </td>
-                    <td>
-                      {!r.exists
-                        ? "No existe"
-                        : r.writable
-                          ? "Lectura y escritura"
-                          : "Solo lectura"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          {status.data && !status.data.can_apply && status.data.mode === "write" && (
+            <span className="pill warn">Aplicar bloqueado</span>
+          )}
+          <span className="spacer" />
+          {active.map((j) => (
+            <span key={j.id} className="job" title={j.message ?? ""}>
+              {j.kind ?? "trabajo"} #{j.id}{" "}
+              {j.status === "queued" ? "en cola" : `${Math.round((j.progress ?? 0) * 100)} %`}
+            </span>
+          ))}
+        </header>
+        {status.data && status.data.warnings.length > 0 && (
+          <section className="warnings" aria-label="Avisos">
+            {status.data.warnings.map((w) => (
+              <p key={w}>{w}</p>
+            ))}
           </section>
-
-          <p className="muted">
-            Versión {status.version} ·{" "}
-            {status.can_apply ? "Se pueden aplicar planes" : "Aplicar planes está desactivado"}
-          </p>
-        </>
-      )}
-    </main>
+        )}
+        <main>
+          <Page route={route} args={args} onChange={status.reload} />
+        </main>
+      </div>
+    </div>
   );
+}
+
+function Page({ route, args, onChange }: { route: string; args: string[]; onChange: () => void }) {
+  switch (route) {
+    case "fuentes":
+      return <SourcesPage args={args} onChange={onChange} />;
+    case "ajustes":
+      return <SettingsPage />;
+    default: {
+      const r = ROUTES.find((x) => x.id === route);
+      return (
+        <section>
+          <h1>{r?.label ?? "No encontrado"}</h1>
+          <p className="muted">Esta sección llega en una fase posterior.</p>
+        </section>
+      );
+    }
+  }
 }

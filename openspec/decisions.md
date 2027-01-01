@@ -41,3 +41,6 @@ Estados: `propuesta` · `aceptada` · `reemplazada por D-XXX` · `retirada`
 | D-020 | 2027-01-01 | Hardlinks fuera de la primera versión; el FS Guard trabaja solo con symlinks, copias de ficheros pequeños y NFO | aceptada | add-foundations |
 | D-021 | 2027-01-01 | Servidor MCP (fase 7) para que una IA lea y proponga cambios; nunca aplica ni deshace; las propuestas esperan aceptación humana en la UI | aceptada | add-foundations |
 | D-022 | 2027-01-01 | Reglas y memoria del proyecto en el repo (`AGENTS.md`, importado por `CLAUDE.md`), para cualquier persona o IA que colabore por git | aceptada | add-foundations |
+| D-023 | 2027-01-01 | El escaneo solo lee metadatos (`scandir`/`lstat`), nunca abre ficheros ni sigue enlaces de carpeta | aceptada | add-library-inventory |
+| D-024 | 2027-01-01 | Las raíces importadas de un inventario TSV son de solo consulta: no se escanean ni sirven para aplicar | aceptada | add-library-inventory |
+| D-025 | 2027-01-01 | Escaneo en lotes de 1000 filas y tabla `dirs` de resumen reconstruida al final de cada escaneo | aceptada | add-library-inventory |

@@ -153,6 +153,40 @@ LIBRARY: list[Step] = [
             value TEXT
         )""",
     ],
+    # 2: inventario (add-library-inventory, D-024, D-025)
+    [
+        """CREATE TABLE roots_v2 (
+            id INTEGER PRIMARY KEY,
+            path TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('source', 'dest')),
+            origin TEXT NOT NULL DEFAULT 'mount' CHECK (origin IN ('mount', 'inventory')),
+            dev INTEGER,
+            writable INTEGER NOT NULL DEFAULT 0,
+            added_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+            author TEXT NOT NULL DEFAULT 'user' CHECK (author IN ('user', 'ai', 'auto')),
+            UNIQUE (path, origin)
+        )""",
+        """INSERT INTO roots_v2 (id, path, kind, dev, writable, added_at, author)
+           SELECT id, path, kind, dev, writable, added_at, author FROM roots""",
+        "DROP TABLE roots",
+        "ALTER TABLE roots_v2 RENAME TO roots",
+        "ALTER TABLE files ADD COLUMN parent TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE files ADD COLUMN nlink INTEGER",
+        "CREATE INDEX files_parent ON files(root_id, parent, relpath)",
+        "ALTER TABLE scans ADD COLUMN origin TEXT NOT NULL DEFAULT 'mount'",
+        "ALTER TABLE scans ADD COLUMN warnings_json TEXT",
+        """CREATE TABLE dirs (
+            root_id INTEGER NOT NULL REFERENCES roots(id),
+            relpath TEXT NOT NULL,
+            parent TEXT NOT NULL,
+            name TEXT NOT NULL,
+            file_count INTEGER NOT NULL,
+            video_count INTEGER NOT NULL,
+            total_bytes INTEGER NOT NULL,
+            PRIMARY KEY (root_id, relpath)
+        )""",
+        "CREATE INDEX dirs_parent ON dirs(root_id, parent, name)",
+    ],
 ]
 
 JOURNAL: list[Step] = [
@@ -222,14 +256,23 @@ def migrate(conn: sqlite3.Connection, steps: Sequence[Step], *, name: str) -> in
             f"{name} está en la versión {version} y este nas-sort solo conoce hasta la {target}. "
             "Actualiza la imagen o restaura una copia; la BD no se ha modificado."
         )
-    for number in range(version + 1, target + 1):
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            for statement in steps[number - 1]:
-                conn.execute(statement)
-            conn.execute(f"PRAGMA user_version = {number}")
-            conn.execute("COMMIT")
-        except BaseException:
-            conn.execute("ROLLBACK")
-            raise
+    # Procedimiento de SQLite para cambios de esquema: claves foráneas desactivadas durante el
+    # paso (solo tiene efecto fuera de una transacción) y `foreign_key_check` antes de confirmar.
+    conn.execute("PRAGMA foreign_keys=OFF")
+    try:
+        for number in range(version + 1, target + 1):
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                for statement in steps[number - 1]:
+                    conn.execute(statement)
+                broken = conn.execute("PRAGMA foreign_key_check").fetchall()
+                if broken:
+                    raise RuntimeError(f"La migración {number} de {name} rompe claves foráneas")
+                conn.execute(f"PRAGMA user_version = {number}")
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+    finally:
+        conn.execute("PRAGMA foreign_keys=ON")
     return target

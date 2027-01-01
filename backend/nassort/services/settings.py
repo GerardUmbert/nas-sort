@@ -1,0 +1,89 @@
+"""Ajustes en `library.db`. Las claves secretas nunca se devuelven ni se registran (regla 6)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from nassort.db import Database
+from nassort.services.errors import InvalidInputError
+
+
+@dataclass(frozen=True)
+class Setting:
+    default: Any
+    kind: type
+    secret: bool = False
+    minimum: int | None = None
+    maximum: int | None = None
+
+
+SETTINGS: dict[str, Setting] = {
+    "scan_pause_ms": Setting(0, int, minimum=0, maximum=5000),
+    "metadata_languages": Setting("ca-ES,es-ES,en-US", str),
+    "metadata_rate_per_s": Setting(4, int, minimum=1, maximum=40),
+    "identify_threshold": Setting(80, int, minimum=50, maximum=100),
+    "tmdb_api_key": Setting("", str, secret=True),
+    "tvdb_api_key": Setting("", str, secret=True),
+    "jellyfin_url": Setting("", str),
+    "jellyfin_api_key": Setting("", str, secret=True),
+    "mcp_token": Setting("", str, secret=True),
+    "apply_pause_ms": Setting(0, int, minimum=0, maximum=5000),
+}
+
+
+class SettingsService:
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    def _raw(self) -> dict[str, str]:
+        return self.db.library.readers.read(
+            lambda c: {r["key"]: r["value"] for r in c.execute("SELECT key, value FROM settings")}
+        )
+
+    def get(self, key: str) -> Any:
+        spec = SETTINGS[key]
+        raw = self._raw().get(key)
+        if raw is None:
+            return spec.default
+        return spec.kind(raw)
+
+    def secret(self, key: str) -> str:
+        """Valor de una clave secreta para uso interno (cliente HTTP). Nunca para respuestas."""
+        if not SETTINGS[key].secret:
+            raise KeyError(key)
+        return str(self.get(key))
+
+    def public(self) -> dict[str, Any]:
+        raw = self._raw()
+        out: dict[str, Any] = {}
+        for key, spec in SETTINGS.items():
+            if spec.secret:
+                out[key] = {"set": bool(raw.get(key))}
+            else:
+                out[key] = spec.kind(raw[key]) if key in raw else spec.default
+        return out
+
+    def update(self, values: dict[str, Any]) -> dict[str, Any]:
+        rows = []
+        for key, value in values.items():
+            spec = SETTINGS.get(key)
+            if spec is None:
+                raise InvalidInputError(f"Ajuste desconocido: {key}")
+            try:
+                typed = spec.kind(value)
+            except (TypeError, ValueError) as e:
+                raise InvalidInputError(f"Valor no válido para {key}") from e
+            if spec.minimum is not None and typed < spec.minimum:
+                raise InvalidInputError(f"{key} debe ser ≥ {spec.minimum}")
+            if spec.maximum is not None and typed > spec.maximum:
+                raise InvalidInputError(f"{key} debe ser ≤ {spec.maximum}")
+            rows.append((key, str(typed)))
+        self.db.library.writer.run(
+            lambda c: c.executemany(
+                "INSERT INTO settings(key, value) VALUES (?, ?)"
+                " ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                rows,
+            )
+        )
+        return self.public()

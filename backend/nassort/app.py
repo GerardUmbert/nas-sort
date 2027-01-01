@@ -8,16 +8,18 @@ import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from nassort import __version__
+from nassort.api.library import router as library_router
 from nassort.api.routes import router
 from nassort.config import Settings, check_single_worker
 from nassort.db import Database
 from nassort.jobs import EventBus, JobManager
-from nassort.services.status import StatusService
+from nassort.services.container import build_services
+from nassort.services.errors import ServiceError
 
 log = logging.getLogger("nassort")
 
@@ -40,12 +42,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         bus.bind(asyncio.get_running_loop())
         jobs = JobManager(db, bus)
         interrupted = await asyncio.to_thread(jobs.recover_interrupted)
-        extra = []
+        services = await asyncio.to_thread(build_services, settings, db, jobs)
         if interrupted:
-            extra.append(f"{interrupted} trabajo(s) quedaron interrumpidos por un reinicio")
+            services.startup_warnings.append(
+                f"{interrupted} trabajo(s) quedaron interrumpidos por un reinicio"
+            )
         app.state.db = db
         app.state.jobs = jobs
-        app.state.status = StatusService(settings, extra_warnings=extra)
+        app.state.services = services
+        app.state.status = services.status
         log.info("nas-sort %s en modo %s", __version__, settings.mode.value)
         try:
             yield
@@ -54,7 +59,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await asyncio.to_thread(db.close)
 
     app = FastAPI(title="nas-sort", version=__version__, lifespan=lifespan)
+
+    @app.exception_handler(ServiceError)
+    async def service_error(_request: Request, exc: ServiceError) -> JSONResponse:
+        return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+
     app.include_router(router)
+    app.include_router(library_router)
     app.state.settings = settings
 
     frontend = settings.frontend_dir
