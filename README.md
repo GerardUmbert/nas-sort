@@ -1,6 +1,6 @@
 # nas-sort
 
-Ordena una librería de series y anime para Jellyfin **sin tocar los originales**.
+Ordena una librería de series, anime y películas para Jellyfin **sin tocar los originales**.
 
 nas-sort crea en el pool (SSD) una librería paralela:
 

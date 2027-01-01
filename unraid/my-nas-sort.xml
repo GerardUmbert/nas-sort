@@ -9,7 +9,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/GerardUmbert/nas-sort/issues</Support>
   <Project>https://github.com/GerardUmbert/nas-sort</Project>
-  <Overview>Ordena librerías de series y anime para Jellyfin sin tocar los originales: crea una librería paralela en el pool con carpetas reales, vídeos como symlinks a los originales y subtítulos/NFO como ficheros pequeños. Los originales se montan en solo lectura. Documentación: https://gerardumbert.github.io/nas-sort/</Overview>
+  <Overview>Ordena librerías de series, anime y películas para Jellyfin sin tocar los originales: crea una librería paralela en el pool con carpetas reales, vídeos como symlinks a los originales y subtítulos/NFO como ficheros pequeños. Los originales se montan en solo lectura. Documentación: https://gerardumbert.github.io/nas-sort/</Overview>
   <Category>MediaApp:Video Tools:</Category>
   <WebUI>http://[IP]:[PORT:8737]/</WebUI>
   <TemplateURL/>

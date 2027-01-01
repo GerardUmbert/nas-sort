@@ -12,7 +12,7 @@ FROM python:3.14-slim AS runtime
 # La versión sale del tag de git (release.yml la pasa con --build-arg).
 ARG NASSORT_VERSION=dev
 LABEL org.opencontainers.image.title="nas-sort" \
-      org.opencontainers.image.description="Ordena librerías de series y anime para Jellyfin sin tocar los originales." \
+      org.opencontainers.image.description="Ordena librerías de series, anime y películas para Jellyfin sin tocar los originales." \
       org.opencontainers.image.source="https://github.com/GerardUmbert/nas-sort" \
       org.opencontainers.image.version="${NASSORT_VERSION}"
 ENV NASSORT_VERSION=${NASSORT_VERSION} \

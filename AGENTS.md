@@ -6,7 +6,7 @@ trampa, un comando), añádelo aquí o en `docs/`, nunca solo en la memoria priv
 
 ## Qué es
 
-Contenedor Docker con GUI web para Unraid que ordena una librería de series y anime para Jellyfin
+Contenedor Docker con GUI web para Unraid que ordena una librería de series, anime y películas para Jellyfin
 sin tocar los originales: crea en un SSD una librería paralela con carpetas reales, vídeos como
 symlinks a los originales y subtítulos/NFO como ficheros pequeños.
 
