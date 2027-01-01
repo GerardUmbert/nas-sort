@@ -1,0 +1,12 @@
+# Nombres raros: acentos, apóstrofes, corchetes, espacios dobles, multiepisodio y rutas largas.
+name: edge-cases
+tree:
+  "L'Ofici d'Assassí":
+    "Temporada 1":
+      "L'Ofici d'Assassí 1x01-1x02 [Català].mkv": 700M
+      "L'Ofici d'Assassí 1x01-1x02 [Català].srt": 30K
+  "Serie  con  espacios dobles [BD] (2003)":
+    "S01E01 - ¡Sí! (Què, ñ, ü).mp4": 500M
+  "Una carpeta con un nombre bastante largo para probar límites de longitud de ruta":
+    "Otra subcarpeta también con un nombre largo para acercarnos al límite":
+      "Episodio con nombre larguísimo número {1..3} de una serie con títulos kilométricos.mkv": 1G

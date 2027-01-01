@@ -1,0 +1,23 @@
+# Árbol inventado que imita los problemas reales: variantes HD/SD en subcarpetas, carpetas
+# hermanas, Kai, títulos en catalán y huecos de episodios. Tamaños nominales (no se reservan).
+name: dragon-ball
+tree:
+  dragon ball:
+    Dragon Ball Z:
+      HD:
+        "Bola de Drac Z {001..040,042..120} [HD].mkv": 1.2G
+        "Bola de Drac Z 001 [HD].ca.srt": 40K
+      SD:
+        "Bola de Drac Z {001..153} [SD].avi": 350M
+        Thumbs.db: 12K
+    Dragon Ball Kai:
+      "Kai 2009 (1080p)":
+        "Dragon Ball Kai - {01..05} [1080p].mkv": 1.4G
+      "Kai 2014 remaster":
+        "DBKai {01..05}.mkv": 1.1G
+  dragonball HD:
+    "Bola de Drac {001..010}.mkv": 900M
+    folder.jpg: 200K
+  dragonball SD:
+    "Bola de Drac {001..015}.avi": 300M
+    "Bola de Drac 001.cat.srt": 30K

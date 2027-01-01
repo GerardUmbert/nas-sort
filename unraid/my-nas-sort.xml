@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>nas-sort</Name>
+  <Repository>nas-sort:latest</Repository>
+  <Registry/>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project/>
+  <Overview>Ordena librerías de series y anime para Jellyfin sin tocar los originales: crea una librería paralela en el pool con carpetas reales, vídeos como symlinks a los originales y subtítulos/NFO como ficheros pequeños. Los originales se montan siempre en solo lectura.</Overview>
+  <Category>MediaApp:Video Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8737]/</WebUI>
+  <TemplateURL/>
+  <Icon/>
+  <ExtraParams/>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>/config y la carpeta de destino deben estar en el pool (p. ej. /mnt/cache), no en /mnt/user. Jellyfin debe montar los originales en la misma ruta (/mnt/user/media).</Requires>
+  <Config Name="WebUI" Target="8737" Default="8737" Mode="tcp" Description="Puerto de la interfaz web" Type="Port" Display="always" Required="true" Mask="false">8737</Config>
+  <Config Name="Config" Target="/config" Default="/mnt/cache/appdata/nas-sort" Mode="rw" Description="Bases de datos y journal. Debe estar en el pool (/mnt/cache/...), nunca en /mnt/user." Type="Path" Display="always" Required="true" Mask="false">/mnt/cache/appdata/nas-sort</Config>
+  <Config Name="Originales (solo lectura)" Target="/mnt/user/media" Default="/mnt/user/media" Mode="ro" Description="Carpeta de los originales. SIEMPRE en solo lectura (ro) y con la misma ruta dentro y fuera, para que los symlinks resuelvan igual en Jellyfin." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/media</Config>
+  <Config Name="Librería ordenada" Target="/dest" Default="/mnt/cache/nas-sort" Mode="rw" Description="Donde se crea la librería paralela (symlinks, subtítulos, NFO). Share solo en el pool, sin mover al array." Type="Path" Display="always" Required="true" Mask="false">/mnt/cache/nas-sort</Config>
+  <Config Name="NASSORT_MODE" Target="NASSORT_MODE" Default="readonly" Mode="" Description="readonly (por defecto) o write. En readonly no se escribe nada fuera de /config." Type="Variable" Display="always" Required="true" Mask="false">readonly</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Usuario (99 = nobody)" Type="Variable" Display="advanced" Required="true" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Grupo (100 = users)" Type="Variable" Display="advanced" Required="true" Mask="false">100</Config>
+  <Config Name="UMASK" Target="UMASK" Default="002" Mode="" Description="Máscara de permisos de lo que se crea en la librería ordenada" Type="Variable" Display="advanced" Required="true" Mask="false">002</Config>
+</Container>

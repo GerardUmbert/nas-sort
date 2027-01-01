@@ -1,0 +1,11 @@
+# Carpeta plana de películas mezcladas con extras, sin subcarpetas por título.
+name: flat-movies
+tree:
+  pelis catala:
+    "El Viatge de Chihiro (2001) [Català].mkv": 4G
+    "El Viatge de Chihiro (2001) [Català].ca.srt": 60K
+    "La Princesa Mononoke 1997 DVDRip.avi": 1.4G
+    "Akira.1988.1080p.BluRay.x264.mkv": 8G
+    "Akira.1988.1080p.BluRay.x264-sample.mkv": 40M
+    "poster.jpg": 300K
+    "desktop.ini": 1K

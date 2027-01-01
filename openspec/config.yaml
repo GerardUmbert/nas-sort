@@ -1,0 +1,53 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Proyecto: nas-sort (nombre provisional). Contenedor Docker para Unraid con GUI web
+  que analiza librerías de series/películas desordenadas (p. ej. "anime catala/dragon ball/HD")
+  y construye, SIN mover ni renombrar los originales, una librería paralela ordenada para
+  Jellyfin en un SSD: carpetas reales, vídeos como symlinks a los originales (montados siempre
+  en solo lectura) y subtítulos/NFO como ficheros pequeños. Plan maestro: docs/PLAN.md.
+  Brief de UI: docs/ui-brief.md. Registro de decisiones: openspec/decisions.md.
+  Reglas para personas e IAs: AGENTS.md.
+
+  Stack: Python 3.14, FastAPI (un único proceso uvicorn, 1 worker), SQLite en WAL
+  (un hilo escritor por fichero de BD), React + TypeScript + Vite, pytest.
+
+  Principios no negociables:
+  - Los ficheros originales nunca se mueven, renombran, modifican ni borran, y se montan en ro.
+  - Solo lectura por defecto; escribir en /dest exige modo escritura + confirmación del plan.
+  - Una IA (vía MCP) solo lee y propone; nunca aplica ni escribe en disco.
+  - Las pruebas usan solo árboles sintéticos generados en el repo; nunca rutas reales ni el NAS.
+  - La BD nunca debe bloquearse: nada de E/S dentro de transacciones, escrituras cortas con
+    BEGIN IMMEDIATE a través del hilo escritor, lecturas cortas en conexiones propias.
+
+rules:
+  proposal:
+    - Indica qué decisiones de openspec/decisions.md afecta, crea o reemplaza el cambio.
+    - Indica explícitamente qué queda fuera de alcance.
+    - Si el cambio puede escribir en disco fuera de /config, dilo en "Impact" y enlaza write-safety.
+  design:
+    - "Cada decisión va en ## Decisions como '### D-NNN: <título>' con Fecha, Estado (propuesta|aceptada|reemplazada por D-XXX), Contexto, Decisión, Alternativas y Consecuencias."
+    - Los IDs D-NNN son globales y correlativos; reserva el siguiente libre de openspec/decisions.md.
+    - Una decisión aceptada nunca se edita ni se borra; para cambiarla se crea una nueva que la reemplaza y se marca la antigua como reemplazada en openspec/decisions.md.
+    - Si el cambio toca la BD, explica cómo evita bloqueos (quién escribe, tamaño de transacción, lecturas largas).
+  specs:
+    - Escribe el texto en español, pero deja en inglés los encabezados de OpenSpec, SHALL/MUST y WHEN/THEN/GIVEN/AND.
+    - Toda operación que escriba en disco necesita un escenario que demuestre que no toca los originales.
+  tasks:
+    - Ninguna tarea puede ejecutarse contra rutas reales; las pruebas usan fixtures sintéticos.
+    - Cada grupo incluye sus propios tests y la actualización de docs/PLAN.md si cambia el plan.
+
+operations:
+  apply:
+    guidance:
+      - Antes de escribir código que haga E/S en el sistema de ficheros, comprueba que pasa por el módulo de guardas de escritura.
+      - Ejecuta la batería de concurrencia de BD si se tocó la capa de persistencia.
+  archive:
+    guidance:
+      - Al archivar, actualiza openspec/decisions.md con el estado final de las decisiones del cambio y la ruta archivada.
+
+skillsScope: project

@@ -1,0 +1,43 @@
+# Registro de decisiones
+
+Índice de todas las decisiones del proyecto. El detalle (contexto, alternativas,
+consecuencias) vive en el `design.md` del cambio que la introdujo.
+
+## Reglas
+
+- IDs globales y correlativos: `D-001`, `D-002`, …
+- Una decisión **aceptada no se edita ni se borra**. Para cambiarla se crea una
+  nueva que la reemplaza; la antigua pasa a `reemplazada por D-XXX`.
+- La columna *Cambio* apunta a `openspec/changes/<cambio>/design.md` mientras el
+  cambio está en curso, y a `openspec/changes/archive/<fecha>-<cambio>/design.md`
+  cuando se archiva.
+- Fecha = día en que se acordó (no el día en que se escribió el código).
+
+Estados: `propuesta` · `aceptada` · `reemplazada por D-XXX` · `retirada`
+
+## Índice
+
+| ID | Fecha | Decisión | Estado | Cambio |
+|---|---|---|---|---|
+| D-001 | 2026-12-31 | Los originales nunca se mueven, renombran ni borran; la librería ordenada es paralela y hecha con hardlinks | reemplazada por D-017 | add-foundations |
+| D-002 | 2026-12-31 | Fase inicial: cada variante (HD, SD, Kai…) en su propia carpeta de serie; fusionar como versiones de Jellyfin queda para más adelante | aceptada | add-foundations |
+| D-003 | 2026-12-31 | Herramienta propia (Docker + GUI web) en vez de FileBot / tinyMediaManager | aceptada | add-foundations |
+| D-004 | 2026-12-31 | Desarrollo y pruebas solo con árboles sintéticos; nunca contra carpetas reales ni el NAS | aceptada | add-foundations |
+| D-005 | 2026-12-31 | Solo lectura por defecto; escribir exige montaje rw + modo escritura + confirmación del plan | aceptada | add-foundations |
+| D-006 | 2026-12-31 | Sonarr no gestiona la librería ordenada | aceptada | add-foundations |
+| D-007 | 2026-12-31 | Stack: Python 3.14 + FastAPI en un único proceso; React + TypeScript + Vite | aceptada | add-foundations |
+| D-008 | 2026-12-31 | SQLite en WAL con un único hilo escritor por fichero y conexiones de lectura propias | aceptada | add-foundations |
+| D-009 | 2026-12-31 | Tres bases de datos separadas: library.db, cache.db, journal.db (+ espejo JSONL del journal) | aceptada | add-foundations |
+| D-010 | 2026-12-31 | Escrituras con BEGIN IMMEDIATE, por lotes cortos y sin E/S dentro de la transacción | aceptada | add-foundations |
+| D-011 | 2026-12-31 | Las BD viven en /config, mapeado a un pool/caché local (no /mnt/user ni red) | aceptada | add-foundations |
+| D-012 | 2026-12-31 | Origen y destino deben estar dentro del mismo bind mount del contenedor | reemplazada por D-018 | add-foundations |
+| D-013 | 2026-12-31 | Modo inventario: importar un TSV generado con `find` sin montar nada | aceptada | add-foundations |
+| D-014 | 2026-12-31 | Metadatos: TMDB y TheTVDB con claves del usuario; Jellyfin solo en lectura | aceptada | add-foundations |
+| D-015 | 2026-12-31 | Nombre provisional del proyecto y del contenedor: `nas-sort` | aceptada | add-foundations |
+| D-016 | 2026-12-31 | Decisiones registradas con OpenSpec: `design.md` de cada cambio + este índice | aceptada | add-foundations |
+| D-017 | 2027-01-01 | Los originales nunca se mueven, renombran, modifican ni borran; la librería paralela vive en un SSD/pool y sus vídeos son symlinks absolutos a las rutas de share (`/mnt/user/…`); subtítulos y NFO son ficheros reales en el SSD. Reemplaza D-001 | aceptada | add-foundations |
+| D-018 | 2027-01-01 | Los originales se montan siempre en solo lectura, también al aplicar; el destino es un montaje aparte en lectura-escritura. Aplicar se niega si algún origen es escribible. Reemplaza D-012 | aceptada | add-foundations |
+| D-019 | 2027-01-01 | Los originales se montan en nas-sort y en Jellyfin en la misma ruta absoluta que en el host, para que los symlinks resuelvan igual en todas partes | aceptada | add-foundations |
+| D-020 | 2027-01-01 | Hardlinks fuera de la primera versión; el FS Guard trabaja solo con symlinks, copias de ficheros pequeños y NFO | aceptada | add-foundations |
+| D-021 | 2027-01-01 | Servidor MCP (fase 7) para que una IA lea y proponga cambios; nunca aplica ni deshace; las propuestas esperan aceptación humana en la UI | aceptada | add-foundations |
+| D-022 | 2027-01-01 | Reglas y memoria del proyecto en el repo (`AGENTS.md`, importado por `CLAUDE.md`), para cualquier persona o IA que colabore por git | aceptada | add-foundations |
