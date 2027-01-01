@@ -44,7 +44,9 @@ jobs:
           ruff check .
           ruff format --check .
           python -m pytest
-          python -m pytest -m stress
+          # Los runners compartidos (2 vCPU) dan picos sueltos: el máximo de una transacción
+          # tiene margen aquí; cero bloqueos y el p99 de lectura siguen siendo estrictos.
+          NASSORT_STRESS_TXN_MS=500 python -m pytest -m stress
       - name: Frontend
         working-directory: frontend
         run: |

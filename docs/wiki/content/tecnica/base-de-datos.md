@@ -113,4 +113,6 @@ erDiagram
 
 `python -m pytest -m stress` (también en el CI): 8 hilos lectores haciendo consultas de la
 interfaz, un escaneo sintético en lotes de 1000 filas, escrituras de caché y checkpoints a la vez.
-Se exige cero `SQLITE_BUSY`, p99 de lectura < 50 ms y ninguna transacción > 250 ms.
+Se exige cero `SQLITE_BUSY`, p99 de lectura < 50 ms y ninguna transacción > 250 ms. El límite de
+la transacción se cambia con `NASSORT_STRESS_TXN_MS`. El CI usa 500 ms, porque sus runners
+compartidos dan picos sueltos que no tienen nada que ver con la BD.
