@@ -61,6 +61,10 @@ conflictos. Generar un plan no escribe nada.
 Crea una biblioteca nueva que apunte a la carpeta `Series` de la librería ordenada (con
 *fusionar series repartidas en varias carpetas* desactivado) y comprueba la serie.
 
+Si has definido más carpetas en [*Ajustes → Organización*](ajustes.md#organizacion) (por
+ejemplo `Anime` o `Movies 4K`), crea una biblioteca de Jellyfin por cada una, del mismo tipo.
+Sin reglas, solo existen `Series` y `Movies`.
+
 ## 8. Deshazlo y repite
 
 En *Ejecuciones*, abre la ejecución y pulsa *Ver qué se quitaría* y luego *Deshacer*. La
