@@ -33,11 +33,7 @@ analiza su vídeo.
 ## Instalación en Unraid
 
 1. **La imagen** se publica en `ghcr.io/gerardumbert/nas-sort` (ver [Versiones](#versiones)).
-   El repositorio es privado, así que el paquete también lo es al principio. Elige una:
-   - En GitHub → *Packages → nas-sort → Package settings*, cambia la visibilidad del paquete a
-     *Public*. El código sigue privado.
-   - O, en el terminal de Unraid, ejecuta `docker login ghcr.io` con tu usuario y un token con
-     permiso `read:packages`.
+   Es pública: Unraid la descarga sin iniciar sesión.
 2. **Crea el share de destino** (p. ej. `nas-sort`) con *Primary storage* en el pool (`cache`) y
    *Secondary storage* en *None*, para que el mover nunca lo pase al array.
 3. **Copia la plantilla** [`unraid/my-nas-sort.xml`](unraid/my-nas-sort.xml) con **ese nombre

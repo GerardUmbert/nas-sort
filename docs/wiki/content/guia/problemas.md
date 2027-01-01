@@ -62,8 +62,10 @@ disco. Revisa la ejecución en *Ejecuciones*: puedes deshacerla o volver a aplic
 
 ## La imagen no se descarga
 
-Mientras el repositorio sea privado, el paquete de GHCR también lo es. Hazlo público en GitHub o
-ejecuta `docker login ghcr.io` en Unraid con un token con permiso `read:packages`.
+La imagen `ghcr.io/gerardumbert/nas-sort` es pública y no hace falta `docker login`. Si Unraid no
+la encuentra, comprueba el repositorio de la plantilla (`ghcr.io/gerardumbert/nas-sort:latest`) y
+que la versión exista en la lista de
+[releases](https://github.com/GerardUmbert/nas-sort/releases).
 
 ## El icono o la URL de Tailscale no funcionan
 

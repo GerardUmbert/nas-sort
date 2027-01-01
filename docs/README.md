@@ -23,8 +23,15 @@ Para editar la documentación con recarga automática:
 ## Publicar
 
 Se publica sola al empujar un tag `v*.*.*` (job `pages` de `.github/workflows/release.yml`),
-nunca con commits. La primera vez hay que activar *Settings → Pages → Source: GitHub Actions*.
-Mientras el repo sea privado, el job se salta: el plan gratuito no admite Pages en privados.
+nunca con commits. La primera vez hay que hacer dos cosas:
+
+1. Activar *Settings → Pages → Source: GitHub Actions*.
+2. En *Settings → Environments → github-pages*, añadir la regla de despliegue para el tag
+   `v*.*.*`. GitHub crea el entorno dejando desplegar solo a `main` y rechaza el tag con
+   `not allowed to deploy to github-pages due to environment protection rules`.
+
+Si el repo vuelve a ser privado, el job se salta, porque el plan gratuito no admite Pages en
+privados.
 
 ## Al cambiar algo
 
